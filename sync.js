@@ -10,7 +10,7 @@ function gabung(a, b) {
   for (const [id, w] of Object.entries(b.padam || {})) padam[id] = Math.max(w, padam[id] || 0);
   const senarai = k => {
     const peta = new Map();
-    [...a[k], ...b[k]].forEach(x => { const l = peta.get(x.id); if (!l || (x.u || 0) > (l.u || 0)) peta.set(x.id, x); });
+    [...(a[k] || []), ...(b[k] || [])].forEach(x => { const l = peta.get(x.id); if (!l || (x.u || 0) > (l.u || 0)) peta.set(x.id, x); });
     return [...peta.values()].filter(x => !(x.id in padam)).sort((x, y) => x.id.localeCompare(y.id));
   };
   const kos = {}, kosU = {};
@@ -20,7 +20,8 @@ function gabung(a, b) {
     if (pilih.kos[kod] !== undefined) kos[kod] = pilih.kos[kod];
     if (Math.max(ua, ub)) kosU[kod] = Math.max(ua, ub);
   }
-  return { kos, kosU, padam, jualan: senarai("jualan"), belian: senarai("belian") };
+  const tetapan = (b.tetapan?.u || 0) > (a.tetapan?.u || 0) ? b.tetapan : a.tetapan;
+  return { kos, kosU, padam, tetapan, jualan: senarai("jualan"), belian: senarai("belian"), stok: senarai("stok"), staf: senarai("staf"), slip: senarai("slip") };
 }
 const bentuk = d => JSON.stringify(gabung(d, d));
 
@@ -92,6 +93,7 @@ function sync() {
 const jadualSync = () => { clearTimeout(masaSync); masaSync = setTimeout(sync, 800); };
 function segarSelepasSync() {
   if (location.hash === "#admin-order" && $("#senaraiOrder")) lukisSenarai();
+  if (["#admin-tempahan", "#admin-stok", "#admin-gaji"].includes(location.hash) && !["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) papar();
   if (location.hash === "#admin-kewangan" && !["INPUT", "SELECT"].includes(document.activeElement?.tagName)) semulaKew();
 }
 addEventListener("online", () => sync());
