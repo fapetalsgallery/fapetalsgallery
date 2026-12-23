@@ -1,2 +1,2 @@
-// Tetapan sync Supabase. Dijana melalui Admin > Sync. URL dan publishable key selamat untuk umum.
-const SYNC = null;
+// Tetapan sync
+const SYNC = {"url":"https://ixxjpohalrvmobafgvis.supabase.co","key":"sb_publishable_m27r6bHCoKLg8WWLuBlRPw_u7RwgWgW"};
