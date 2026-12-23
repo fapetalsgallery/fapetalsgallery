@@ -408,7 +408,7 @@ function papar() {
   try { h = decodeURIComponent(h); } catch {}
   const [, laman, ...baki] = h.split("/");
   const arg = baki.join("/");
-  $("#halaman").innerHTML = h.startsWith("#admin") ? (!dibuka() ? halamanMasuk() : barAdmin() + (h === "#admin-kewangan" ? kewangan() : h === "#admin-order" ? halamanPesanan() : h === "#admin-sync" ? halamanSync() : admin())) :
+  $("#halaman").innerHTML = h.startsWith("#admin") ? (!dibuka() ? halamanMasuk() : barAdmin() + (h === "#admin-kewangan" ? kewangan() : h === "#admin-order" ? halamanPesanan() : h === "#admin-sync" ? halamanSync() : h === "#admin-tempahan" ? halamanTempahan() : h === "#admin-stok" ? halamanStok() : h === "#admin-gaji" ? halamanGaji() : admin())) :
     laman === "c" ? katalog(arg) : laman === "p" ? butiran(arg) : laman === "search" ? carian() :
     laman === "custom" ? custom() : laman === "ready" ? readyStock() : laman === "preorder" ? preorder() : laman === "reviews" ? ulasanHalaman() : laman === "faq" ? teksHalaman("faq", "FAQ") : laman === "terms" ? teksHalaman("terma", t("Terma & Syarat", "Terms & Conditions")) : laman === "checkout" ? checkout() : laman === "order" ? pengesahan(arg) :
     laman === "track" ? jejak() : utama();
@@ -548,6 +548,9 @@ document.addEventListener("change", e => {
   draf.data[jenis][i][kunci] = nilai;
   simpanDraf("fa_draf", draf);
 });
+
+// Dipanggil selepas kalendar.js dan kewangan.js dimuatkan.
+addEventListener("DOMContentLoaded", papar);
 
 // Dipanggil selepas kalendar.js dan kewangan.js dimuatkan.
 addEventListener("DOMContentLoaded", papar);
