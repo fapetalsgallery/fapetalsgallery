@@ -1,0 +1,2 @@
+// Tetapan sync Supabase. Dijana melalui Admin > Sync. URL dan publishable key selamat untuk umum.
+const SYNC = null;
