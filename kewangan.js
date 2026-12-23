@@ -37,7 +37,7 @@ function kewangan() {
   const baris = (label, n, kelas = "") => `<p class="jumlah ${kelas}"><span>${label}</span><span>${duit(n)}</span></p>`;
   const rekod = (jenis, x, teks, n) => `<p class="jumlah"><span>${x.tarikh.slice(8)}hb · ${teks}</span><span>${rm(n)} <button type="button" class="ikon" data-k="padam" data-jenisrekod="${jenis}" data-id="${x.id}" aria-label="${t("Padam", "Delete")}">🗑️</button></span></p>`;
   return `<div class="sempit"><h1>${t("Dashboard Kewangan", "Finance Dashboard")}</h1>
-    <p class="nota">${t("Data ini disimpan dalam telefon dan browser ini sahaja. Pelawat lain tidak boleh melihatnya. Buat backup selalu.", "This data is stored only in this phone and browser. Other visitors cannot see it. Back it up often.")}</p>
+    <p class="nota">${t("Data ini dienkripsi. Untuk kongsi dengan peranti lain, sambungkan Sync. Buat backup selalu.", "This data is encrypted. To share it with other devices, connect Sync. Back it up often.")}</p>
 
     <label>${t("Bulan", "Month")}<select id="kewBulan">${bulan.map(b => `<option value="${b}" ${b === kewBulan ? "selected" : ""}>${namaBulan(+b.slice(0, 4), +b.slice(5) - 1)}</option>`).join("")}</select></label>
     <div class="kad">
@@ -107,7 +107,7 @@ document.addEventListener("click", e => {
   const { k } = b.dataset;
   if (k === "buangbaris") { barisJual.splice(Number(b.dataset.n), 1); lukisBarisJual(); }
   if (k === "padam" && confirm(t("Padam rekod ini?", "Delete this record?"))) {
-    kew[b.dataset.jenisrekod] = kew[b.dataset.jenisrekod].filter(x => x.id !== b.dataset.id); simpanKew(); semulaKew();
+    kew[b.dataset.jenisrekod] = kew[b.dataset.jenisrekod].filter(x => x.id !== b.dataset.id); kew.padam = { ...kew.padam, [b.dataset.id]: Date.now() }; simpanKew(); semulaKew();
   }
   if (k === "backup") antrian.then(() => muatTurun(`backup-fapg-${isoTarikh(new Date())}.json`, localStorage.getItem("fa_peti")));
 });
@@ -123,6 +123,7 @@ document.addEventListener("change", e => {
     const v = el.value.trim();
     if (v !== "" && !(nombor(v) >= 0)) { alert(t("Masukkan nombor sahaja.", "Numbers only.")); return lukisKos(); }
     if (v === "") delete kew.kos[el.dataset.kos]; else kew.kos[el.dataset.kos] = nombor(v);
+    kew.kosU = { ...kew.kosU, [el.dataset.kos]: Date.now() };
     simpanKew();
     el.closest(".kad").querySelector("small").textContent = (() => {
       const p = cariItem(el.dataset.kos) || drafStok.data.find(x => x.kod === el.dataset.kos) || { harga: 0 };
@@ -136,7 +137,7 @@ document.addEventListener("submit", e => {
   if (f.id === "kewBeli") {
     const v = Object.fromEntries(new FormData(f)), qty = nombor(v.qty), harga = nombor(v.harga);
     if (!v.tarikh || !v.nama.trim() || !(qty > 0) || !v.harga.trim() || !(harga >= 0)) return alert(t("Lengkapkan tarikh, nama, kuantiti dan harga.", "Enter date, description, quantity and price."));
-    kew.belian.push({ id: idBaru(), tarikh: v.tarikh, jenis: v.jenis, nama: v.nama.trim(), qty, jumlah: qty * harga });
+    kew.belian.push({ id: idBaru(), tarikh: v.tarikh, jenis: v.jenis, nama: v.nama.trim(), qty, jumlah: qty * harga, u: Date.now() });
     kewBulan = v.tarikh.slice(0, 7); simpanKew(); semulaKew();
   }
 });
