@@ -1,148 +1,111 @@
-// Dashboard kewangan. Data disimpan terenkripsi dalam telefon admin sahaja (lihat akaun.js).
-let kew = { kos: {}, belian: [], jualan: [] };
-let kewBulan = "", kewCari = "", barisJual = [];
-const idBaru = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-const simpanKew = () => simpanPeti();
-const duit = n => (n < 0 ? "- " : "") + rm(Math.abs(n));
+// Rekod pesanan pelanggan (dalam peti terenkripsi). Jualan yang sudah dibayar dikira dalam Kewangan.
+let editId = null, cariPesanan = "";
+const STATUS_O = [["sebutharga", "Sebut harga", "Quotation"], ["baru", "Baharu", "New"], ["siap", "Sedang disediakan", "In progress"], ["selesai", "Selesai", "Completed"], ["batal", "Dibatalkan", "Cancelled"]];
+const jumlahItem = j => j.item.reduce((s, i) => s + i.harga * i.qty, 0);
+const kosOrder = j => j.item.reduce((s, i) => s + (i.kos || 0) * i.qty, 0);
+const tiadaKos = j => j.item.some(i => i.kos === null);
 
-function ringkasBulan(b) {
-  const jual = kew.jualan.filter(j => j.tarikh.startsWith(b) && j.bayar !== false && !["batal", "sebutharga"].includes(j.status)), beli = kew.belian.filter(x => x.tarikh.startsWith(b));
-  const baris = jual.flatMap(j => j.item);
-  const sales = baris.reduce((s, i) => s + i.harga * i.qty, 0);
-  const kosJual = baris.reduce((s, i) => s + (i.kos || 0) * i.qty, 0);
-  const barang = beli.filter(x => x.jenis === "barang").reduce((s, x) => s + x.jumlah, 0);
-  const lain = beli.filter(x => x.jenis === "lain").reduce((s, x) => s + x.jumlah, 0);
-  const gaji = (kew.slip || []).filter(s => s.bulan === b).reduce((n, s) => n + kasar(s) + (s.majikan || 0), 0);
-  return { sales, kosJual, kasar: sales - kosJual, lain, gaji, bersih: sales - kosJual - lain - gaji, barang, tunai: sales - barang - lain - gaji, pesanan: jual.length, tiadaKos: baris.filter(i => i.kos === null).length };
+function lukisSenarai() {
+  const q = cariPesanan.toLowerCase();
+  const list = kew.jualan.filter(j => !q || [j.nama, j.tel, j.no, j.alamat, j.tarikh, j.perlu].join(" ").toLowerCase().includes(q))
+    .sort((a, b) => b.tarikh.localeCompare(a.tarikh));
+  $("#senaraiOrder").innerHTML = list.slice(0, 100).map(j => {
+    const s = STATUS_O.find(x => x[0] === j.status) || STATUS_O.find(x => x[0] === "selesai"), dibayar = j.bayar !== false;
+    return `<details class="kad"><summary><b>${esc(j.nama || t("(tiada nama)", "(no name)"))}</b> · ${rm(jumlahItem(j) + (j.pos || 0))}<br><small>${esc(j.tarikh)} · ${t(s[1], s[2])} · ${dibayar ? t("Dibayar", "Paid") : j.deposit ? `Deposit ${rm(j.deposit)}` : t("Belum bayar", "Unpaid")}</small></summary>
+      <p>${j.no ? `${t("No. pesanan", "Order no.")}: ${esc(j.no)}<br>` : ""}${t("Telefon", "Phone")}: ${esc(j.tel || "-")}<br>${t("Alamat", "Address")}: ${esc(j.alamat || "-")}<br>${t("Tarikh diperlukan", "Date needed")}: ${esc(j.perlu || "-")}${j.nota ? `<br>${t("Nota", "Notes")}: ${esc(j.nota)}` : ""}</p>
+      ${j.item.map(i => `<p class="jumlah"><span>[${esc(i.kod)}] ${esc(i.nama)} x ${i.qty}</span><span>${rm(i.harga * i.qty)}</span></p>`).join("")}
+      <p class="jumlah"><span>${t("Caj pos", "Shipping")}</span><span>${rm(j.pos || 0)}</span></p>
+      <p class="jumlah"><span>${t("Harga order", "Order price")}</span><span>${rm(jumlahItem(j) + (j.pos || 0))}</span></p>
+      <p class="jumlah"><span>${t("Costing order", "Order cost")}</span><span>${rm(kosOrder(j))}${tiadaKos(j) ? " ⚠️" : ""}</span></p>
+      <p class="jumlah besar"><span>${t("Untung (tanpa pos)", "Profit (excl. shipping)")}</span><span>${duit(jumlahItem(j) - kosOrder(j))}</span></p>
+      ${tiadaKos(j) ? `<p class="ralat">${t("⚠️ Ada item tiada harga kos.", "⚠️ Some items have no cost price.")}</p>` : ""}
+      ${butangDok(j)}
+      <button type="button" class="ikon" data-o="edit" data-id="${j.id}">✏️ Edit</button>
+      <button type="button" class="ikon" data-o="padam" data-id="${j.id}">🗑️ ${t("Padam", "Delete")}</button></details>`;
+  }).join("") || `<p>${t("Tiada pesanan.", "No orders.")}</p>`;
 }
 
-function lukisKos() {
-  const q = kewCari.toLowerCase();
-  const list = [...drafStok.data, ...TETAPAN.produk].filter(p => q ? `${p.kod} ${p.nama} ${p.kat}`.toLowerCase().includes(q) : kew.kos[p.kod] !== undefined).slice(0, 30);
-  $("#senaraiKos").innerHTML = list.map(p => {
-    const k = kew.kos[p.kod];
-    return `<div class="kad"><b>${esc(p.kod)}</b> · ${esc(p.nama)}<br><small>${t("Harga jual", "Selling price")}: ${rm(p.harga)}${k !== undefined ? ` · ${t("Untung seunit", "Profit per unit")}: ${duit(p.harga - k)}` : ""}</small>
-      <label>${t("Harga kos (RM)", "Cost price (RM)")}<input inputmode="decimal" data-kos="${esc(p.kod)}" value="${k ?? ""}"></label></div>`;
-  }).join("") || `<p><small>${q ? t("Tiada item dijumpai.", "No items found.") : t("Cari item untuk isi harga kos.", "Search for an item to enter its cost.")}</small></p>`;
+function halamanPesanan() {
+  const kini = isoTarikh(new Date());
+  return `<div class="sempit"><h1>${t("Pesanan Pelanggan", "Customer Orders")}</h1>
+  <form id="kewJual" class="kad">
+    <h2 id="tajukOrder">${t("Tambah pesanan", "Add an order")}</h2>
+    <label>${t("Tampal mesej pesanan WhatsApp (pilihan)", "Paste a WhatsApp order message (optional)")}<textarea id="tampal" rows="3"></textarea></label>
+    <button type="button" class="btn putih penuh" data-o="baca">${t("Baca mesej", "Read message")}</button>
+    ${medanForm("nama", t("Nama customer", "Customer name"), 'autocomplete="off"')}
+    ${medanForm("tel", t("No. telefon", "Phone number"), 'type="tel" autocomplete="off"')}
+    <label>${t("Alamat", "Address")}<textarea name="alamat"></textarea></label>
+    <div class="dua">${medanForm("tarikh", t("Tarikh order", "Order date"), `type="date" value="${kini}"`)}${medanForm("perlu", t("Tarikh diperlukan", "Date needed"), 'type="date"')}</div>
+    ${medanForm("no", t("No. pesanan (pilihan)", "Order no. (optional)"))}
+    <h3>${t("Item order", "Order items")}</h3>
+    <label>${t("Kod item, atau nama untuk custom", "Item code, or a name for custom work")}<input name="kod" list="senaraiKod"></label>
+    <datalist id="senaraiKod">${[...drafStok.data, ...TETAPAN.produk].map(p => `<option value="${esc(p.kod)}">${esc(p.nama)}</option>`).join("")}</datalist>
+    <div class="dua">${medanForm("qty", t("Kuantiti", "Quantity"), 'inputmode="numeric" value="1"')}${medanForm("harga", t("Harga seunit", "Unit price"), `inputmode="decimal" placeholder="${t("ikut katalog", "from catalogue")}"`)}</div>
+    ${medanForm("kos", t("Costing seunit (kosong = ikut harga kos item)", "Unit cost (blank = item cost price)"), 'inputmode="decimal"')}
+    <button type="button" class="btn putih penuh" data-o="tambahbaris">+ ${t("Tambah item", "Add item")}</button>
+    <div id="barisJual"></div>
+    ${medanForm("pos", t("Caj pos (RM)", "Shipping fee (RM)"), 'inputmode="decimal"')}
+    <label>Status<select name="status">${STATUS_O.map(s => `<option value="${s[0]}" ${s[0] === "baru" ? "selected" : ""}>${t(s[1], s[2])}</option>`).join("")}</select></label>
+    ${medanForm("deposit", t("Deposit diterima, sudah disemak (RM)", "Deposit received and checked (RM)"), 'inputmode="decimal"')}
+    <label><input type="checkbox" name="bayar">${t("Bayaran PENUH sudah disemak dan diterima", "FULL payment checked and received")}</label>
+    <label>${t("Nota", "Notes")}<textarea name="nota"></textarea></label>
+    <button class="btn penuh">${t("Simpan pesanan", "Save order")}</button>
+    <button type="button" class="btn putih penuh" data-o="batal">${t("Kosongkan borang", "Clear form")}</button>
+  </form>
+  <h2>${t("Senarai pesanan", "Order list")} (${kew.jualan.length})</h2>
+  <input id="cariPesanan" type="search" placeholder="${t("Cari nama, telefon, tarikh...", "Search name, phone, date...")}" value="${esc(cariPesanan)}">
+  <div id="senaraiOrder"></div></div>`;
 }
-
-const lukisBarisJual = () => {
-  $("#barisJual").innerHTML = barisJual.map((i, n) => `<p class="jumlah"><span>[${esc(i.kod)}] ${esc(i.nama)} x ${i.qty}</span><span>${rm(i.harga * i.qty)} <button type="button" class="ikon" data-k="buangbaris" data-n="${n}">✕</button></span></p>`).join("");
-};
-
-function kewangan() {
-  const kini = isoTarikh(new Date()), bulanKini = kini.slice(0, 7);
-  if (!kewBulan) kewBulan = bulanKini;
-  const bulan = [...new Set([bulanKini, kewBulan, ...kew.jualan.map(j => j.tarikh.slice(0, 7)), ...kew.belian.map(x => x.tarikh.slice(0, 7)), ...(kew.slip || []).map(s => s.bulan)])].sort().reverse();
-  const r = ringkasBulan(kewBulan);
-  const baris = (label, n, kelas = "") => `<p class="jumlah ${kelas}"><span>${label}</span><span>${duit(n)}</span></p>`;
-  const rekod = (jenis, x, teks, n) => `<p class="jumlah"><span>${x.tarikh.slice(8)}hb · ${teks}</span><span>${rm(n)} <button type="button" class="ikon" data-k="padam" data-jenisrekod="${jenis}" data-id="${x.id}" aria-label="${t("Padam", "Delete")}">🗑️</button></span></p>`;
-  return `<div class="sempit"><h1>${t("Dashboard Kewangan", "Finance Dashboard")}</h1>
-    <p class="nota">${t("Data ini dienkripsi. Untuk kongsi dengan peranti lain, sambungkan Sync. Buat backup selalu.", "This data is encrypted. To share it with other devices, connect Sync. Back it up often.")}</p>
-
-    <label>${t("Bulan", "Month")}<select id="kewBulan">${bulan.map(b => `<option value="${b}" ${b === kewBulan ? "selected" : ""}>${namaBulan(+b.slice(0, 4), +b.slice(5) - 1)}</option>`).join("")}</select></label>
-    <div class="kad">
-      ${baris(`${t("Sales", "Sales")} (${r.pesanan} ${t("pesanan", "orders")})`, r.sales)}
-      ${baris(t("Tolak: kos item terjual", "Less: cost of items sold"), r.kosJual)}
-      ${baris(t("Untung kasar", "Gross profit"), r.kasar)}
-      ${baris(t("Tolak: perbelanjaan lain", "Less: other expenses"), r.lain)}
-      ${baris(t("Tolak: gaji staf", "Less: staff salaries"), r.gaji)}
-      ${baris(r.bersih < 0 ? t("RUGI bersih", "Net LOSS") : t("UNTUNG bersih", "Net PROFIT"), r.bersih, `besar ${r.bersih < 0 ? "ralat" : "untung"}`)}
-    </div>
-    <div class="kad">
-      ${baris(t("Kos pembelian barang bulan ini", "Stock purchases this month"), r.barang)}
-      ${baris(t("Baki tunai (sales − belian − lain − gaji)", "Cash balance (sales − purchases − other − salaries)"), r.tunai)}
-    </div>
-    <button class="btn penuh" type="button" data-u="laporan">📄 ${t("Laporan untung PDF", "Profit report PDF")}</button>
-    <button class="btn putih penuh" type="button" data-u="kongsilaporan">📤 ${t("Kongsi laporan", "Share report")}</button>
-    <p><small>${t("Jangan rekod gaji sekali lagi sebagai perbelanjaan lain.", "Do not record salaries again as other expenses.")}</small></p>
-    ${r.tiadaKos ? `<p class="nota ralat">${t(`${r.tiadaKos} baris jualan tiada harga kos, jadi untung nampak lebih tinggi daripada sebenar.`, `${r.tiadaKos} sale line(s) have no cost price, so profit looks higher than it is.`)}</p>` : ""}
-
-    <h2>${t("Sales setiap bulan", "Monthly sales")}</h2>
-    <div class="kad gulung"><table><tr><th>${t("Bulan", "Month")}</th><th>Sales</th><th>${t("Untung/Rugi", "Profit/Loss")}</th></tr>
-      ${bulan.map(b => { const x = ringkasBulan(b); return `<tr><td>${b}</td><td>${rm(x.sales)}</td><td class="${x.bersih < 0 ? "ralat" : ""}">${duit(x.bersih)}</td></tr>`; }).join("")}</table></div>
-
-    <p class="nota">${t("Sales dikira daripada pesanan yang sudah dibayar.", "Sales come from orders marked as paid.")} <a href="#admin-order">${t("Rekod pesanan", "Record orders")} →</a></p>
-
-    <h2>${t("Rekod belian / perbelanjaan", "Record a purchase / expense")}</h2>
-    <form id="kewBeli" class="kad">
-      <label>${t("Tarikh", "Date")}<input type="date" name="tarikh" value="${kini}"></label>
-      <label>${t("Jenis", "Type")}<select name="jenis"><option value="barang">${t("Pembelian barang (stok/bahan)", "Stock / materials")}</option><option value="lain">${t("Perbelanjaan lain (iklan, elektrik...)", "Other expense (ads, utilities...)")}</option></select></label>
-      <label>${t("Nama barang", "Description")}<input name="nama"></label>
-      <div class="dua"><label>${t("Kuantiti", "Quantity")}<input name="qty" inputmode="decimal" value="1"></label><label>${t("Harga seunit (RM)", "Unit price (RM)")}<input name="harga" inputmode="decimal"></label></div>
-      <button class="btn penuh">${t("Simpan", "Save")}</button>
-    </form>
-    <p class="nota">${t("Jangan isi bahan bunga sebagai perbelanjaan lain, supaya kos tidak dikira dua kali.", "Do not record flower materials as other expenses, or the cost is counted twice.")}</p>
-
-    <h2>${t("Belian & perbelanjaan bulan ini", "This month's purchases & expenses")}</h2>
-    <div class="kad">${kew.belian.filter(x => x.tarikh.startsWith(kewBulan)).map(x => rekod("belian", x, `${esc(x.nama)} x${x.qty}`, x.jumlah)).join("") || "-"}</div>
-
-    <h2>${t("Harga kos setiap item", "Cost price of each item")}</h2>
-    <input id="kewCari" type="search" placeholder="${t("Cari kod atau nama", "Search code or name")}" value="${esc(kewCari)}">
-    <div id="senaraiKos"></div>
-
-    <h2>Backup</h2>
-    <p class="nota ralat">${t("Backup (pesanan + kewangan) dienkripsi dengan password anda. Jangan upload ke GitHub.", "The backup (orders + finance) is encrypted with your password. Do not upload it to GitHub.")}</p>
-    <button class="btn penuh" type="button" data-k="backup">${t("Muat turun backup", "Download backup")}</button>
-    </div>`;
-}
-
-const semulaKew = () => { const y = scrollY; $("#halaman").innerHTML = kewangan(); lukisKos(); scrollTo(0, y); };
-const barisItem = (kod, qty, harga, kos) => {
-  const p = [...TETAPAN.produk, ...stokAsal].find(x => x.kod.toLowerCase() === kod.toLowerCase());
-  const k = p ? kew.kos[p.kod] ?? null : kos;
-  return { kod: p ? p.kod : "CUSTOM", nama: p ? p.nama : kod, qty, harga: harga ?? (p ? p.harga : null), kos: k };
-};
-// Medan item dalam borang jualan -> satu baris. Pulangkan false jika tidak sah.
-function ambilBaris(f) {
-  const kod = f.elements.kod.value.trim();
-  if (!kod) return true;
-  const angka = n => f.elements[n].value.trim() === "" ? null : nombor(f.elements[n].value);
-  const i = barisItem(kod, angka("qty"), angka("harga"), angka("kos"));
-  if (!(i.qty > 0) || !(i.harga >= 0) || i.harga === null || (i.kos !== null && !(i.kos >= 0))) { alert(t("Semak kuantiti, harga dan kos. Item custom perlu harga.", "Check quantity, price and cost. Custom items need a price.")); return false; }
-  barisJual.push(i);
-  f.elements.kod.value = f.elements.harga.value = f.elements.kos.value = ""; f.elements.qty.value = 1;
-  lukisBarisJual();
-  return true;
-}
+const semulaPesanan = () => { editId = null; barisJual = []; const y = scrollY; papar(); scrollTo(0, y); };
 
 document.addEventListener("click", e => {
-  const b = e.target.closest("[data-k]");
-  if (!b) return;
-  const { k } = b.dataset;
-  if (k === "buangbaris") { barisJual.splice(Number(b.dataset.n), 1); lukisBarisJual(); }
-  if (k === "padam" && confirm(t("Padam rekod ini?", "Delete this record?"))) {
-    kew[b.dataset.jenisrekod] = kew[b.dataset.jenisrekod].filter(x => x.id !== b.dataset.id); kew.padam = { ...kew.padam, [b.dataset.id]: Date.now() }; simpanKew(); semulaKew();
+  const b = e.target.closest("[data-o]");
+  if (!b || !dibuka()) return;
+  const { o, id } = b.dataset, f = $("#kewJual");
+  if (o === "tambahbaris") ambilBaris(f);
+  if (o === "batal") semulaPesanan();
+  if (o === "baca") {
+    const teks = $("#tampal").value;
+    const jumpa = [...teks.matchAll(/\[([^\]]+)\][^\n]*? x (\d+) = RM ?([\d.]+)/g)];
+    const ambil = re => (teks.match(re) || [, ""])[1].trim();
+    const orang = teks.match(/^(?:Nama|Name): (.*?) \(([^)]*)\)/m);
+    if (!jumpa.length && !orang) return alert(t("Tiada maklumat pesanan dijumpai.", "No order details found."));
+    if (orang) { f.elements.nama.value = orang[1]; f.elements.tel.value = orang[2]; }
+    const penerima = ambil(/^(?:Penerima|Recipient): (.*)$/m);
+    f.elements.alamat.value = [penerima, ambil(/^(?:Alamat|Address): (.*)$/m)].filter(Boolean).join(", ");
+    f.elements.perlu.value = ambil(/^(?:Tarikh|Date): (\d{4}-\d{2}-\d{2})/m);
+    f.elements.no.value = ambil(/(FA-[A-Z0-9]{6})/);
+    f.elements.pos.value = ambil(/^(?:Caj pos|Shipping): RM ?([\d.]+)/m);
+    f.elements.nota.value = [["Design"], ["Warna|Colours"], ["Reben / ucapan|Ribbon / message"], ["Bajet|Budget"], ["Nota|Notes"], ["Kad ucapan / arahan|Message / instructions"]]
+      .map(([k]) => (teks.match(new RegExp(`^(?:${k}): .*$`, "m")) || [""])[0]).filter(Boolean).join("; ");
+    barisJual = jumpa.map(m => barisItem(m[1], +m[2], +m[3] / +m[2], null));
+    lukisBarisJual();
   }
-  if (k === "backup") antrian.then(() => muatTurun(`backup-fapg-${isoTarikh(new Date())}.json`, localStorage.getItem("fa_peti")));
-});
-
-document.addEventListener("input", e => {
-  if (e.target.id === "kewCari") { kewCari = e.target.value.trim(); lukisKos(); }
-});
-
-document.addEventListener("change", e => {
-  const el = e.target;
-  if (el.id === "kewBulan") { kewBulan = el.value; semulaKew(); }
-  if (el.dataset.kos) {
-    const v = el.value.trim();
-    if (v !== "" && !(nombor(v) >= 0)) { alert(t("Masukkan nombor sahaja.", "Numbers only.")); return lukisKos(); }
-    if (v === "") delete kew.kos[el.dataset.kos]; else kew.kos[el.dataset.kos] = nombor(v);
-    kew.kosU = { ...kew.kosU, [el.dataset.kos]: Date.now() };
-    simpanKew();
-    el.closest(".kad").querySelector("small").textContent = (() => {
-      const p = cariItem(el.dataset.kos) || drafStok.data.find(x => x.kod === el.dataset.kos) || { harga: 0 };
-      return `${t("Harga jual", "Selling price")}: ${rm(p.harga)}${v !== "" ? ` · ${t("Untung seunit", "Profit per unit")}: ${duit(p.harga - nombor(v))}` : ""}`;
-    })();
+  if (o === "padam" && confirm(t("Padam pesanan ini?", "Delete this order?"))) {
+    kew.jualan = kew.jualan.filter(j => j.id !== id); kew.padam = { ...kew.padam, [id]: Date.now() }; simpanPeti(); semulaPesanan();
+  }
+  if (o === "edit") {
+    const j = kew.jualan.find(x => x.id === id);
+    editId = id; barisJual = j.item.map(i => ({ ...i })); lukisBarisJual();
+    ["nama", "tel", "alamat", "tarikh", "perlu", "no", "nota"].forEach(k => { f.elements[k].value = j[k] || ""; });
+    f.elements.pos.value = j.pos || ""; f.elements.deposit.value = j.deposit || ""; f.elements.status.value = j.status || "selesai"; f.elements.bayar.checked = j.bayar !== false;
+    $("#tajukOrder").textContent = t("Edit pesanan", "Edit order");
+    f.scrollIntoView();
   }
 });
-
+document.addEventListener("input", e => { if (e.target.id === "cariPesanan") { cariPesanan = e.target.value.trim(); lukisSenarai(); } });
 document.addEventListener("submit", e => {
   const f = e.target;
-  if (f.id === "kewBeli") {
-    const v = Object.fromEntries(new FormData(f)), qty = nombor(v.qty), harga = nombor(v.harga);
-    if (!v.tarikh || !v.nama.trim() || !(qty > 0) || !v.harga.trim() || !(harga >= 0)) return alert(t("Lengkapkan tarikh, nama, kuantiti dan harga.", "Enter date, description, quantity and price."));
-    kew.belian.push({ id: idBaru(), tarikh: v.tarikh, jenis: v.jenis, nama: v.nama.trim(), qty, jumlah: qty * harga, u: Date.now() });
-    kewBulan = v.tarikh.slice(0, 7); simpanKew(); semulaKew();
-  }
+  if (f.id !== "kewJual" || !dibuka()) return;
+  if (!ambilBaris(f)) return;
+  const v = n => f.elements[n].value.trim(), pos = v("pos") === "" ? 0 : nombor(v("pos")), no = v("no").toUpperCase();
+  if (!v("nama") || !v("tarikh") || !barisJual.length) return alert(t("Isi nama, tarikh order dan sekurang-kurangnya satu item.", "Enter a name, order date and at least one item."));
+  if (!(pos >= 0)) return alert(t("Caj pos mesti nombor.", "Shipping must be a number."));
+  const deposit = v("deposit") === "" ? 0 : nombor(v("deposit"));
+  if (!(deposit >= 0)) return alert(t("Deposit mesti nombor.", "Deposit must be a number."));
+  if (no && kew.jualan.some(j => j.no === no && j.id !== editId) && !confirm(t("No. pesanan ini sudah direkod. Simpan juga?", "This order number is already recorded. Save anyway?"))) return;
+  const rekod = { id: editId || idBaru(), nama: v("nama"), tel: v("tel"), alamat: v("alamat"), tarikh: v("tarikh"), perlu: v("perlu"), no, pos, status: v("status"), bayar: f.elements.bayar.checked, nota: v("nota"), deposit, item: barisJual, u: Date.now() };
+  kew.jualan = [...kew.jualan.filter(j => j.id !== rekod.id), rekod];
+  kewBulan = rekod.tarikh.slice(0, 7); simpanPeti(); semulaPesanan();
+  alert(t("Pesanan disimpan.", "Order saved."));
 });
