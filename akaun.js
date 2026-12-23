@@ -14,7 +14,7 @@ async function terbitKunci(pwd, s) {
   const asas = await crypto.subtle.importKey("raw", new TextEncoder().encode(pwd), "PBKDF2", false, ["deriveKey"]);
   return crypto.subtle.deriveKey({ name: "PBKDF2", salt: s, iterations: 310000, hash: "SHA-256" }, asas, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
-let pengguna = "", failAdmin = "";
+let pengguna = "", failAdmin = "", rahsia = "", akaunSync = {}; // rahsia = password, dalam memori sahaja
 const kunciAdmin = typeof ADMIN === "undefined" ? null : ADMIN;
 async function capAdmin(nama, pwd, s) {
   const asas = await crypto.subtle.importKey("raw", new TextEncoder().encode(nama.toLowerCase() + "\n" + pwd), "PBKDF2", false, ["deriveBits"]);
@@ -31,9 +31,10 @@ async function logMasuk(nama, pwd, baru) {
     failAdmin = `// Kunci admin\nconst ADMIN = ${JSON.stringify({ garam: b64(s), cap: await capAdmin(nama, pwd, s) })};\n`;
   }
 }
-function simpanPeti() {
+function simpanPeti(tanpaSync) {
   if (!kunciAktif) return Promise.resolve();
-  const kunci = kunciAktif, s = garam, teks = new TextEncoder().encode(JSON.stringify({ pengguna, kew }));
+  const kunci = kunciAktif, s = garam, teks = new TextEncoder().encode(JSON.stringify({ pengguna, kew, sync: akaunSync }));
+  if (!tanpaSync) jadualSync();
   antrian = antrian.then(async () => {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, kunci, teks);
@@ -45,10 +46,10 @@ function simpanPeti() {
 async function daftar(nama, pwd) {
   garam = crypto.getRandomValues(new Uint8Array(16));
   kunciAktif = await terbitKunci(pwd, garam);
-  pengguna = nama.toLowerCase();
+  pengguna = nama.toLowerCase(); rahsia = pwd; akaunSync = {};
   const lama = baca("fa_kewangan", null); // data versi sebelum ini
   kew = sahData(lama) ? lama : kewKosong();
-  await simpanPeti();
+  await simpanPeti(true);
   if (peti()) localStorage.removeItem("fa_kewangan");
 }
 async function masuk(nama, pwd) {
@@ -56,10 +57,11 @@ async function masuk(nama, pwd) {
   const s = nyahB64(p.garam), kunci = await terbitKunci(pwd, s);
   const isi = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: nyahB64(p.iv) }, kunci, nyahB64(p.data))));
   if (isi.pengguna !== nama.toLowerCase() || !sahData(isi.kew)) throw new Error("salah");
-  kunciAktif = kunci; garam = s; pengguna = isi.pengguna; kew = isi.kew;
+  kunciAktif = kunci; garam = s; pengguna = isi.pengguna; kew = isi.kew; rahsia = pwd; akaunSync = isi.sync || {};
 }
 function kunci() {
-  kunciAktif = null; failAdmin = ""; kew = kewKosong(); barisJual = []; editId = null; cariPesanan = ""; pengguna = "";
+  kunciAktif = null; failAdmin = ""; kew = kewKosong(); barisJual = []; editId = null; cariPesanan = ""; pengguna = ""; rahsia = ""; akaunSync = {}; akses = null; statusSync = "";
+  clearTimeout(masaSync);
   clearTimeout(masaKunci);
   if (location.hash.startsWith("#admin")) papar();
 }
@@ -74,11 +76,20 @@ function sentuh() {
 ["click", "input", "scroll"].forEach(n => addEventListener(n, sentuh, true));
 document.addEventListener("visibilitychange", () => { if (kunciAktif && Date.now() - aktif > 600000) kunci(); });
 
-const medanPwd = (nama, label, auto) => `<label>${label}<input name="${nama}" type="password" autocomplete="${auto}"></label>`;
+const medanPwd = (nama, label, auto) => `<label>${label}<span class="pwd"><input name="${nama}" type="password" autocomplete="${auto}" autocapitalize="none"><button type="button" class="ikon" data-tengok aria-pressed="false" aria-label="${t("Tunjuk password", "Show password")}">👁️</button></span></label>`;
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-tengok]");
+  if (!b) return;
+  e.preventDefault();
+  const i = b.parentElement.querySelector("input"), tunjuk = i.type === "password";
+  i.type = tunjuk ? "text" : "password";
+  b.textContent = tunjuk ? "🙈" : "👁️";
+  b.setAttribute("aria-pressed", tunjuk);
+});
 function halamanMasuk() {
   const baru = !kunciAdmin && !peti();
   return `<div class="sempit"><h1>${baru ? t("Cipta akaun admin", "Create admin account") : t("Log masuk admin", "Admin log in")}</h1>
-    ${baru ? `<p class="nota">${t("Akaun ini untuk telefon dan browser ini sahaja. Jika lupa password, data TIDAK boleh dipulihkan.", "This account is for this phone and browser only. If you forget the password, the data CANNOT be recovered.")}</p>` : ""}
+    ${baru ? `<p class="nota">${t("Simpan password ini di tempat selamat. Jika lupa, data TIDAK boleh dipulihkan.", "Keep this password somewhere safe. If you forget it, the data CANNOT be recovered.")}</p>` : ""}
     <form id="${baru ? "daftar" : "masuk"}" class="kad">
       <label>${t("Nama pengguna", "Username")}<input name="pengguna" autocomplete="username" autocapitalize="none"></label>
       ${medanPwd("pwd", "Password", baru ? "new-password" : "current-password")}
@@ -88,7 +99,7 @@ function halamanMasuk() {
     </form>
     <label>${t("Pulihkan daripada fail backup", "Restore from a backup file")}<input type="file" id="pulihPeti" accept=".json,application/json"></label></div>`;
 }
-const barAdmin = () => `${failAdmin ? `<div class="sempit kad"><p class="ralat"><b>${t("Penting: admin belum dikunci.", "Important: admin is not locked yet.")}</b></p><p>${t("Muat turun admin.js dan upload ke GitHub. Selepas itu hanya ID dan password anda boleh log masuk di website.", "Download admin.js and upload it to GitHub. After that only your ID and password can log in on the website.")}</p><button type="button" class="btn penuh" data-muat-admin>${t("Muat turun", "Download")} admin.js</button></div>` : ""}<div class="sempit pilihan"><a class="ikon" href="#admin">${t("Kedai", "Shop")}</a><a class="ikon" href="#admin-order">${t("Pesanan", "Orders")}</a><a class="ikon" href="#admin-kewangan">${t("Kewangan", "Finance")}</a><button type="button" class="ikon" data-kunci-akaun>🔒 ${t("Log keluar", "Log out")}</button></div>`;
+const barAdmin = () => `${failAdmin ? `<div class="sempit kad"><p class="ralat"><b>${t("Penting: admin belum dikunci.", "Important: admin is not locked yet.")}</b></p><p>${t("Muat turun admin.js dan upload ke GitHub. Selepas itu hanya ID dan password anda boleh log masuk di website.", "Download admin.js and upload it to GitHub. After that only your ID and password can log in on the website.")}</p><button type="button" class="btn penuh" data-muat-admin>${t("Muat turun", "Download")} admin.js</button></div>` : ""}<div class="sempit pilihan"><a class="ikon" href="#admin">${t("Kedai", "Shop")}</a><a class="ikon" href="#admin-order">${t("Pesanan", "Orders")}</a><a class="ikon" href="#admin-kewangan">${t("Kewangan", "Finance")}</a><a class="ikon" href="#admin-sync">Sync</a><button type="button" class="ikon" data-kunci-akaun>🔒 ${t("Log keluar", "Log out")}</button></div>`;
 
 document.addEventListener("click", e => {
   if (e.target.closest("[data-kunci-akaun]")) kunci();
@@ -104,7 +115,7 @@ document.addEventListener("submit", async e => {
   r.textContent = t("Sila tunggu...", "Please wait...");
   try {
     await logMasuk(nama, pwd, f.id === "daftar");
-    sentuh(); papar();
+    sentuh(); papar(); sync();
   } catch (x) {
     r.textContent = x.message === "lama" ? t("Data dalam telefon ini menggunakan password lama. Pulihkan backup yang sepadan.", "Data on this phone uses an old password. Restore a matching backup.") : t("Nama pengguna atau password salah.", "Wrong username or password.");
   }
