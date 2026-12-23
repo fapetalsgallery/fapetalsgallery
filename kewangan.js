@@ -6,13 +6,14 @@ const simpanKew = () => simpanPeti();
 const duit = n => (n < 0 ? "- " : "") + rm(Math.abs(n));
 
 function ringkasBulan(b) {
-  const jual = kew.jualan.filter(j => j.tarikh.startsWith(b) && j.bayar !== false && j.status !== "batal"), beli = kew.belian.filter(x => x.tarikh.startsWith(b));
+  const jual = kew.jualan.filter(j => j.tarikh.startsWith(b) && j.bayar !== false && !["batal", "sebutharga"].includes(j.status)), beli = kew.belian.filter(x => x.tarikh.startsWith(b));
   const baris = jual.flatMap(j => j.item);
   const sales = baris.reduce((s, i) => s + i.harga * i.qty, 0);
   const kosJual = baris.reduce((s, i) => s + (i.kos || 0) * i.qty, 0);
   const barang = beli.filter(x => x.jenis === "barang").reduce((s, x) => s + x.jumlah, 0);
   const lain = beli.filter(x => x.jenis === "lain").reduce((s, x) => s + x.jumlah, 0);
-  return { sales, kosJual, kasar: sales - kosJual, lain, bersih: sales - kosJual - lain, barang, tunai: sales - barang - lain, pesanan: jual.length, tiadaKos: baris.filter(i => i.kos === null).length };
+  const gaji = (kew.slip || []).filter(s => s.bulan === b).reduce((n, s) => n + kasar(s) + (s.majikan || 0), 0);
+  return { sales, kosJual, kasar: sales - kosJual, lain, gaji, bersih: sales - kosJual - lain - gaji, barang, tunai: sales - barang - lain - gaji, pesanan: jual.length, tiadaKos: baris.filter(i => i.kos === null).length };
 }
 
 function lukisKos() {
@@ -32,7 +33,7 @@ const lukisBarisJual = () => {
 function kewangan() {
   const kini = isoTarikh(new Date()), bulanKini = kini.slice(0, 7);
   if (!kewBulan) kewBulan = bulanKini;
-  const bulan = [...new Set([bulanKini, kewBulan, ...kew.jualan.map(j => j.tarikh.slice(0, 7)), ...kew.belian.map(x => x.tarikh.slice(0, 7))])].sort().reverse();
+  const bulan = [...new Set([bulanKini, kewBulan, ...kew.jualan.map(j => j.tarikh.slice(0, 7)), ...kew.belian.map(x => x.tarikh.slice(0, 7)), ...(kew.slip || []).map(s => s.bulan)])].sort().reverse();
   const r = ringkasBulan(kewBulan);
   const baris = (label, n, kelas = "") => `<p class="jumlah ${kelas}"><span>${label}</span><span>${duit(n)}</span></p>`;
   const rekod = (jenis, x, teks, n) => `<p class="jumlah"><span>${x.tarikh.slice(8)}hb · ${teks}</span><span>${rm(n)} <button type="button" class="ikon" data-k="padam" data-jenisrekod="${jenis}" data-id="${x.id}" aria-label="${t("Padam", "Delete")}">🗑️</button></span></p>`;
@@ -45,12 +46,16 @@ function kewangan() {
       ${baris(t("Tolak: kos item terjual", "Less: cost of items sold"), r.kosJual)}
       ${baris(t("Untung kasar", "Gross profit"), r.kasar)}
       ${baris(t("Tolak: perbelanjaan lain", "Less: other expenses"), r.lain)}
+      ${baris(t("Tolak: gaji staf", "Less: staff salaries"), r.gaji)}
       ${baris(r.bersih < 0 ? t("RUGI bersih", "Net LOSS") : t("UNTUNG bersih", "Net PROFIT"), r.bersih, `besar ${r.bersih < 0 ? "ralat" : "untung"}`)}
     </div>
     <div class="kad">
       ${baris(t("Kos pembelian barang bulan ini", "Stock purchases this month"), r.barang)}
-      ${baris(t("Baki tunai (sales − belian − lain)", "Cash balance (sales − purchases − other)"), r.tunai)}
+      ${baris(t("Baki tunai (sales − belian − lain − gaji)", "Cash balance (sales − purchases − other − salaries)"), r.tunai)}
     </div>
+    <button class="btn penuh" type="button" data-u="laporan">📄 ${t("Laporan untung PDF", "Profit report PDF")}</button>
+    <button class="btn putih penuh" type="button" data-u="kongsilaporan">📤 ${t("Kongsi laporan", "Share report")}</button>
+    <p><small>${t("Jangan rekod gaji sekali lagi sebagai perbelanjaan lain.", "Do not record salaries again as other expenses.")}</small></p>
     ${r.tiadaKos ? `<p class="nota ralat">${t(`${r.tiadaKos} baris jualan tiada harga kos, jadi untung nampak lebih tinggi daripada sebenar.`, `${r.tiadaKos} sale line(s) have no cost price, so profit looks higher than it is.`)}</p>` : ""}
 
     <h2>${t("Sales setiap bulan", "Monthly sales")}</h2>
