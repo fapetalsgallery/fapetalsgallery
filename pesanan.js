@@ -1,6 +1,6 @@
 // Rekod pesanan pelanggan (dalam peti terenkripsi). Jualan yang sudah dibayar dikira dalam Kewangan.
 let editId = null, cariPesanan = "";
-const STATUS_O = [["baru", "Baharu", "New"], ["siap", "Sedang disediakan", "In progress"], ["selesai", "Selesai", "Completed"], ["batal", "Dibatalkan", "Cancelled"]];
+const STATUS_O = [["sebutharga", "Sebut harga", "Quotation"], ["baru", "Baharu", "New"], ["siap", "Sedang disediakan", "In progress"], ["selesai", "Selesai", "Completed"], ["batal", "Dibatalkan", "Cancelled"]];
 const jumlahItem = j => j.item.reduce((s, i) => s + i.harga * i.qty, 0);
 const kosOrder = j => j.item.reduce((s, i) => s + (i.kos || 0) * i.qty, 0);
 const tiadaKos = j => j.item.some(i => i.kos === null);
@@ -10,8 +10,8 @@ function lukisSenarai() {
   const list = kew.jualan.filter(j => !q || [j.nama, j.tel, j.no, j.alamat, j.tarikh, j.perlu].join(" ").toLowerCase().includes(q))
     .sort((a, b) => b.tarikh.localeCompare(a.tarikh));
   $("#senaraiOrder").innerHTML = list.slice(0, 100).map(j => {
-    const s = STATUS_O.find(x => x[0] === j.status) || STATUS_O[2], dibayar = j.bayar !== false;
-    return `<details class="kad"><summary><b>${esc(j.nama || t("(tiada nama)", "(no name)"))}</b> · ${rm(jumlahItem(j) + (j.pos || 0))}<br><small>${esc(j.tarikh)} · ${t(s[1], s[2])} · ${dibayar ? t("Dibayar", "Paid") : t("Belum bayar", "Unpaid")}</small></summary>
+    const s = STATUS_O.find(x => x[0] === j.status) || STATUS_O.find(x => x[0] === "selesai"), dibayar = j.bayar !== false;
+    return `<details class="kad"><summary><b>${esc(j.nama || t("(tiada nama)", "(no name)"))}</b> · ${rm(jumlahItem(j) + (j.pos || 0))}<br><small>${esc(j.tarikh)} · ${t(s[1], s[2])} · ${dibayar ? t("Dibayar", "Paid") : j.deposit ? `Deposit ${rm(j.deposit)}` : t("Belum bayar", "Unpaid")}</small></summary>
       <p>${j.no ? `${t("No. pesanan", "Order no.")}: ${esc(j.no)}<br>` : ""}${t("Telefon", "Phone")}: ${esc(j.tel || "-")}<br>${t("Alamat", "Address")}: ${esc(j.alamat || "-")}<br>${t("Tarikh diperlukan", "Date needed")}: ${esc(j.perlu || "-")}${j.nota ? `<br>${t("Nota", "Notes")}: ${esc(j.nota)}` : ""}</p>
       ${j.item.map(i => `<p class="jumlah"><span>[${esc(i.kod)}] ${esc(i.nama)} x ${i.qty}</span><span>${rm(i.harga * i.qty)}</span></p>`).join("")}
       <p class="jumlah"><span>${t("Caj pos", "Shipping")}</span><span>${rm(j.pos || 0)}</span></p>
@@ -19,6 +19,7 @@ function lukisSenarai() {
       <p class="jumlah"><span>${t("Costing order", "Order cost")}</span><span>${rm(kosOrder(j))}${tiadaKos(j) ? " ⚠️" : ""}</span></p>
       <p class="jumlah besar"><span>${t("Untung (tanpa pos)", "Profit (excl. shipping)")}</span><span>${duit(jumlahItem(j) - kosOrder(j))}</span></p>
       ${tiadaKos(j) ? `<p class="ralat">${t("⚠️ Ada item tiada harga kos.", "⚠️ Some items have no cost price.")}</p>` : ""}
+      ${butangDok(j)}
       <button type="button" class="ikon" data-o="edit" data-id="${j.id}">✏️ Edit</button>
       <button type="button" class="ikon" data-o="padam" data-id="${j.id}">🗑️ ${t("Padam", "Delete")}</button></details>`;
   }).join("") || `<p>${t("Tiada pesanan.", "No orders.")}</p>`;
@@ -44,8 +45,9 @@ function halamanPesanan() {
     <button type="button" class="btn putih penuh" data-o="tambahbaris">+ ${t("Tambah item", "Add item")}</button>
     <div id="barisJual"></div>
     ${medanForm("pos", t("Caj pos (RM)", "Shipping fee (RM)"), 'inputmode="decimal"')}
-    <label>Status<select name="status">${STATUS_O.map(s => `<option value="${s[0]}">${t(s[1], s[2])}</option>`).join("")}</select></label>
-    <label><input type="checkbox" name="bayar">${t("Bayaran sudah disemak dan diterima", "Payment checked and received")}</label>
+    <label>Status<select name="status">${STATUS_O.map(s => `<option value="${s[0]}" ${s[0] === "baru" ? "selected" : ""}>${t(s[1], s[2])}</option>`).join("")}</select></label>
+    ${medanForm("deposit", t("Deposit diterima, sudah disemak (RM)", "Deposit received and checked (RM)"), 'inputmode="decimal"')}
+    <label><input type="checkbox" name="bayar">${t("Bayaran PENUH sudah disemak dan diterima", "FULL payment checked and received")}</label>
     <label>${t("Nota", "Notes")}<textarea name="nota"></textarea></label>
     <button class="btn penuh">${t("Simpan pesanan", "Save order")}</button>
     <button type="button" class="btn putih penuh" data-o="batal">${t("Kosongkan borang", "Clear form")}</button>
@@ -86,7 +88,7 @@ document.addEventListener("click", e => {
     const j = kew.jualan.find(x => x.id === id);
     editId = id; barisJual = j.item.map(i => ({ ...i })); lukisBarisJual();
     ["nama", "tel", "alamat", "tarikh", "perlu", "no", "nota"].forEach(k => { f.elements[k].value = j[k] || ""; });
-    f.elements.pos.value = j.pos || ""; f.elements.status.value = j.status || "selesai"; f.elements.bayar.checked = j.bayar !== false;
+    f.elements.pos.value = j.pos || ""; f.elements.deposit.value = j.deposit || ""; f.elements.status.value = j.status || "selesai"; f.elements.bayar.checked = j.bayar !== false;
     $("#tajukOrder").textContent = t("Edit pesanan", "Edit order");
     f.scrollIntoView();
   }
@@ -99,8 +101,10 @@ document.addEventListener("submit", e => {
   const v = n => f.elements[n].value.trim(), pos = v("pos") === "" ? 0 : nombor(v("pos")), no = v("no").toUpperCase();
   if (!v("nama") || !v("tarikh") || !barisJual.length) return alert(t("Isi nama, tarikh order dan sekurang-kurangnya satu item.", "Enter a name, order date and at least one item."));
   if (!(pos >= 0)) return alert(t("Caj pos mesti nombor.", "Shipping must be a number."));
+  const deposit = v("deposit") === "" ? 0 : nombor(v("deposit"));
+  if (!(deposit >= 0)) return alert(t("Deposit mesti nombor.", "Deposit must be a number."));
   if (no && kew.jualan.some(j => j.no === no && j.id !== editId) && !confirm(t("No. pesanan ini sudah direkod. Simpan juga?", "This order number is already recorded. Save anyway?"))) return;
-  const rekod = { id: editId || idBaru(), nama: v("nama"), tel: v("tel"), alamat: v("alamat"), tarikh: v("tarikh"), perlu: v("perlu"), no, pos, status: v("status"), bayar: f.elements.bayar.checked, nota: v("nota"), item: barisJual, u: Date.now() };
+  const rekod = { id: editId || idBaru(), nama: v("nama"), tel: v("tel"), alamat: v("alamat"), tarikh: v("tarikh"), perlu: v("perlu"), no, pos, status: v("status"), bayar: f.elements.bayar.checked, nota: v("nota"), deposit, item: barisJual, u: Date.now() };
   kew.jualan = [...kew.jualan.filter(j => j.id !== rekod.id), rekod];
   kewBulan = rekod.tarikh.slice(0, 7); simpanPeti(); semulaPesanan();
   alert(t("Pesanan disimpan.", "Order saved."));
