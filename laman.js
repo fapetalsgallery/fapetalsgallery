@@ -14,9 +14,9 @@ function readyStock() {
 }
 function preorder() {
   return `<h1>Pre-order</h1><p>${t("Dibuat selepas anda menempah. Pilih kategori.", "Made after you book. Choose a category.")}</p>
-    <div class="pilihan">${kategori(TETAPAN.produk).map(k => `<a class="ikon" href="#/c/${encodeURIComponent(k)}">${esc(tx(k))}</a>`).join("")}</div>
-    ${kategori(TETAPAN.produk).map(k => `<h2>${esc(tx(k))}</h2><div class="grid">${TETAPAN.produk.filter(p => p.kat === k).slice(0, 4).map(kad).join("")}</div>
-      <p><a href="#/c/${encodeURIComponent(k)}">${t("Lihat semua", "View all")} →</a></p>`).join("")}`;
+    <div class="pilihan">${senaraiKategori().map(k => `<a class="ikon" href="#/c/${encodeURIComponent(k)}">${esc(tx(k))}</a>`).join("")}</div>
+    ${senaraiKategori().map(k => `<h2>${esc(tx(k))}</h2>${itemKat(k).length ? `<div class="grid">${itemKat(k).slice(0, 4).map(kad).join("")}</div>
+      <p><a href="#/c/${encodeURIComponent(k)}">${t("Lihat semua", "View all")} →</a></p>` : kategoriKosong(k)}`).join("")}`;
 }
 function ulasanHalaman() {
   const list = kandunganAsal.ulasan;
