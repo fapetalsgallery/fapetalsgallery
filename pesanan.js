@@ -80,7 +80,7 @@ document.addEventListener("click", e => {
     lukisBarisJual();
   }
   if (o === "padam" && confirm(t("Padam pesanan ini?", "Delete this order?"))) {
-    kew.jualan = kew.jualan.filter(j => j.id !== id); simpanPeti(); semulaPesanan();
+    kew.jualan = kew.jualan.filter(j => j.id !== id); kew.padam = { ...kew.padam, [id]: Date.now() }; simpanPeti(); semulaPesanan();
   }
   if (o === "edit") {
     const j = kew.jualan.find(x => x.id === id);
@@ -100,7 +100,7 @@ document.addEventListener("submit", e => {
   if (!v("nama") || !v("tarikh") || !barisJual.length) return alert(t("Isi nama, tarikh order dan sekurang-kurangnya satu item.", "Enter a name, order date and at least one item."));
   if (!(pos >= 0)) return alert(t("Caj pos mesti nombor.", "Shipping must be a number."));
   if (no && kew.jualan.some(j => j.no === no && j.id !== editId) && !confirm(t("No. pesanan ini sudah direkod. Simpan juga?", "This order number is already recorded. Save anyway?"))) return;
-  const rekod = { id: editId || idBaru(), nama: v("nama"), tel: v("tel"), alamat: v("alamat"), tarikh: v("tarikh"), perlu: v("perlu"), no, pos, status: v("status"), bayar: f.elements.bayar.checked, nota: v("nota"), item: barisJual };
+  const rekod = { id: editId || idBaru(), nama: v("nama"), tel: v("tel"), alamat: v("alamat"), tarikh: v("tarikh"), perlu: v("perlu"), no, pos, status: v("status"), bayar: f.elements.bayar.checked, nota: v("nota"), item: barisJual, u: Date.now() };
   kew.jualan = [...kew.jualan.filter(j => j.id !== rekod.id), rekod];
   kewBulan = rekod.tarikh.slice(0, 7); simpanPeti(); semulaPesanan();
   alert(t("Pesanan disimpan.", "Order saved."));
