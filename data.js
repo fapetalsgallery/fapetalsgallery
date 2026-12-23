@@ -1468,7 +1468,7 @@ const TETAPAN = {
   {
    "kod": "CF1",
    "nama": "Corsage Flower/ Flower Pin",
-   "kat": "corsage flower",
+   "kat": "Corsage Flower",
    "harga": 5,
    "info": "",
    "img": -1,
