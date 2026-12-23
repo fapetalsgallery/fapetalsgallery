@@ -37,6 +37,10 @@ let catatan = baca("fa_catatan", "");
 const cariItem = kod => TETAPAN.produk.find(p => p.kod === kod) || stokAsal.find(p => p.kod === kod);
 const had = p => p.stok === undefined ? 99 : p.stok;
 const kategori = data => [...new Set(data.map(p => p.kat))];
+// Kategori = kategori item + kategori tambahan (termasuk yang belum ada item).
+const katTambahan = data => data.kategori || ["Corsage Flower"];
+const senaraiKategori = (data = TETAPAN) => [...new Set([...kategori(data.produk), ...katTambahan(data)])];
+const samaKat = (nama, data) => senaraiKategori(data).find(k => k.toLowerCase() === nama.toLowerCase());
 const senaraiTroli = () => Object.keys(troli).map(k => { const p = cariItem(k); return p && { ...p, qty: Math.min(troli[k], had(p)) }; }).filter(p => p && p.qty > 0);
 const jumlahProduk = () => senaraiTroli().reduce((s, p) => s + p.harga * p.qty, 0);
 
@@ -97,8 +101,10 @@ function utama() {
     ${kandunganAsal.ulasan.length ? `<h2>${t("Kata pelanggan", "Kind words")}</h2>${kandunganAsal.ulasan.slice(0, 3).map(kadUlasan).join("")}<p><a href="#/reviews">${t("Lihat semua ulasan", "View all reviews")} →</a></p>` : ""}`;
 }
 
+const kategoriKosong = kat => `<div class="kad"><p>${t("Item akan ditambah tidak lama lagi.", "Items will be added soon.")}</p><a class="btn wa penuh" href="${esc(waUrl(t("Hai, saya ingin tanya tentang ", "Hi, I would like to ask about ") + tx(kat)))}">${t("Tanya di WhatsApp", "Ask on WhatsApp")}</a></div>`;
 function katalog(kat) {
-  return `<p><a href="#/preorder">‹ Pre-order</a></p><h1>${esc(tx(kat))}</h1><div class="grid">${TETAPAN.produk.filter(p => p.kat === kat).map(kad).join("")}</div>
+  const isi = TETAPAN.produk.filter(p => p.kat === kat);
+  return `<p><a href="#/preorder">‹ Pre-order</a></p><h1>${esc(tx(kat))}</h1>${isi.length ? `<div class="grid">${isi.map(kad).join("")}</div>` : kategoriKosong(kat)}
     <p class="nota">${t("Untuk custom order, harga mengikut hasil siap.", "For custom orders, the price depends on the finished product.")}</p>`;
 }
 
@@ -342,12 +348,23 @@ function admin() {
       <button class="ikon" type="button" data-editjejak="${i}">Edit</button> <button class="ikon" type="button" data-padamjejak="${i}">${t("Padam", "Delete")}</button></div>`).join("")}
     <button class="btn penuh" type="button" data-muat="tracking">${t("Muat turun", "Download")} tracking.js</button>
 
+    <h2>${t("Kategori Pre-order", "Pre-order categories")}</h2>
+    <form id="katBaru" class="kad">
+      ${medanForm("kat", t("Nama kategori baharu", "New category name"))}
+      <button class="btn penuh">+ ${t("Tambah kategori", "Add category")}</button>
+      <p>${senaraiKategori(d).map(k => {
+        const n = d.produk.filter(p => p.kat === k).length;
+        return `<span class="ikon">${esc(k)} (${n})${n ? "" : ` <button type="button" class="ikon" data-padamkat="${esc(k)}" aria-label="${t("Padam", "Delete")} ${esc(k)}">✕</button>`}</span>`;
+      }).join(" ")}</p>
+      <button class="btn putih penuh" type="button" data-muat="data">${t("Muat turun", "Download")} data.js</button>
+    </form>
+
     <h2>${t("Tambah item baharu", "Add a new item")}</h2>
     <form id="baharu" class="kad">
       ${medanForm("kod", t("Kod item", "Item code"), 'placeholder="S35"')}
       ${medanForm("nama", t("Nama", "Name"))}
       ${medanForm("kat", t("Kategori", "Category"), 'list="senaraiKat"')}
-      <datalist id="senaraiKat">${kategori(d.produk).map(k => `<option value="${esc(k)}">`).join("")}</datalist>
+      <datalist id="senaraiKat">${senaraiKategori(d).map(k => `<option value="${esc(k)}">`).join("")}</datalist>
       ${medanForm("harga", t("Harga (RM)", "Price (RM)"), 'inputmode="decimal"')}
       ${medanForm("info", t("Penerangan", "Description"))}
       <label>${t("Gambar", "Photo")}<input type="file" name="foto" accept="image/*"></label>
@@ -442,6 +459,9 @@ document.addEventListener("click", e => {
   if (d.padam && confirm(t("Padam item ini?", "Delete this item?"))) {
     draf.data.produk.splice(Number(d.padam), 1); simpanDraf("fa_draf", draf); semulaAdmin();
   }
+  if (d.padamkat && confirm(t("Padam kategori ini?", "Delete this category?"))) {
+    draf.data.kategori = katTambahan(draf.data).filter(k => k !== d.padamkat); simpanDraf("fa_draf", draf); semulaAdmin();
+  }
   if (d.buangfoto) { draf.data.produk[d.buangfoto].gambar = ""; simpanDraf("fa_draf", draf); lukisItemAdmin(); }
   if (d.padamjejak && confirm(t("Padam status ini?", "Delete this status?"))) {
     drafJejak.data.splice(Number(d.padamjejak), 1); simpan("fa_drafjejak", drafJejak); semulaAdmin();
@@ -478,6 +498,15 @@ document.addEventListener("submit", async e => {
     simpan("fa_drafjejak", drafJejak); semulaAdmin();
     alert(t("Disimpan dalam draf. Muat turun tracking.js dan upload ke GitHub.", "Saved as draft. Download tracking.js and upload it to GitHub."));
   }
+  if (f.id === "katBaru") {
+    const nama = v.kat.trim().replace(/\s+/g, " ");
+    if (!nama) return alert(t("Isi nama kategori.", "Enter a category name."));
+    if (samaKat(nama, draf.data)) return alert(t("Kategori ini sudah ada.", "This category already exists."));
+    draf.data.kategori = [...katTambahan(draf.data), nama];
+    if (!simpanDraf("fa_draf", draf)) return draf.data.kategori.pop();
+    semulaAdmin();
+    return alert(t("Kategori ditambah. Muat turun data.js dan upload ke GitHub supaya customer nampak.", "Category added. Download data.js and upload it to GitHub so customers can see it."));
+  }
   if (f.id === "baharu") {
     const kod = v.kod.trim(), harga = nombor(v.harga);
     if (!kod || !v.nama.trim() || !v.kat.trim()) return alert(t("Isi kod, nama dan kategori.", "Enter code, name and category."));
@@ -486,7 +515,7 @@ document.addEventListener("submit", async e => {
     let foto = "";
     if (v.foto.size) { try { foto = await kecilkan(v.foto); } catch { return tidakBoleh(); } }
     if (kodDiguna(kod)) return;
-    draf.data.produk.push({ kod, nama: v.nama.trim(), kat: v.kat.trim(), harga, info: v.info.trim(), img: -1, gambar: foto, pos: !!v.pos });
+    draf.data.produk.push({ kod, nama: v.nama.trim(), kat: samaKat(v.kat.trim(), draf.data) || v.kat.trim(), harga, info: v.info.trim(), img: -1, gambar: foto, pos: !!v.pos });
     if (!simpanDraf("fa_draf", draf)) return draf.data.produk.pop(); cariAdmin = kod; semulaAdmin();
     alert(t("Item ditambah ke draf.", "Item added to draft."));
   }
