@@ -104,3 +104,13 @@ summary ~ .gambar, details .gambar { max-width: 180px; }
 .pwd .ikon { margin-top: 4px; }
 .kotak-dok { border-top: 1px solid #f0d3dc; margin-bottom: 10px; padding-top: 8px; }
 .kotak-dok .ikon, .kad > .ikon { display: inline-block; margin: 2px 0; }
+.banner { display: block; width: 100%; max-height: 360px; object-fit: cover; border-radius: 18px; margin-bottom: 12px; }
+.pengumuman { text-align: center; font-size: 14px; }
+.baris-kos { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-top: 1px solid #f0d3dc; padding: 8px 0; }
+.baris-kos > div { flex: 1 1 100%; }
+.baris-kos label { flex: 1; min-width: 80px; margin: 0; }
+.stat-grid { margin-bottom: 12px; }
+.stat { text-decoration: none; margin: 0; text-align: center; }
+.stat b { font-size: 18px; }
+.kad, .kad summary, .jumlah span { overflow-wrap: anywhere; min-width: 0; }
+.dua > * { min-width: 0; } .dua input, .dua select { width: 100%; min-width: 0; max-width: 100%; }
