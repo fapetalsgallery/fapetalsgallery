@@ -21,7 +21,7 @@ function gabung(a, b) {
     if (Math.max(ua, ub)) kosU[kod] = Math.max(ua, ub);
   }
   const tetapan = (b.tetapan?.u || 0) > (a.tetapan?.u || 0) ? b.tetapan : a.tetapan;
-  return { kos, kosU, padam, tetapan, jualan: senarai("jualan"), belian: senarai("belian"), stok: senarai("stok"), staf: senarai("staf"), slip: senarai("slip") };
+  return { kos, kosU, padam, tetapan, jualan: senarai("jualan"), belian: senarai("belian"), stok: senarai("stok"), staf: senarai("staf"), slip: senarai("slip"), bahan: senarai("bahan"), kiraan: senarai("kiraan") };
 }
 const bentuk = d => JSON.stringify(gabung(d, d));
 
@@ -93,7 +93,7 @@ function sync() {
 const jadualSync = () => { clearTimeout(masaSync); masaSync = setTimeout(sync, 800); };
 function segarSelepasSync() {
   if (location.hash === "#admin-order" && $("#senaraiOrder")) lukisSenarai();
-  if (["#admin-tempahan", "#admin-stok", "#admin-gaji"].includes(location.hash) && !["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) papar();
+  if (["#admin-tempahan", "#admin-gaji"].includes(location.hash) && !["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) papar();
   if (location.hash === "#admin-kewangan" && !["INPUT", "SELECT"].includes(document.activeElement?.tagName)) semulaKew();
 }
 addEventListener("online", () => sync());
