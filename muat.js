@@ -22,7 +22,7 @@ function gunaLaman(isi) {
       }
     } catch {} // tiada sambungan: guna fail asal
   }
-  for (const nama of ["script", "kalendar", "kewangan", "laman", "akaun", "pesanan", "sync", "dokumen", "urus", "kos", "terbit", "cms", "fail"]) {
+  for (const nama of ["script", "kalendar", "kewangan", "laman", "akaun", "pesanan", "sync", "dokumen", "urus", "kos", "terbit", "cms", "auto"]) {
     await new Promise((ok, gagal) => { const s = document.createElement("script"); s.src = nama + ".js"; s.onload = ok; s.onerror = gagal; document.body.append(s); });
   }
   papar();
