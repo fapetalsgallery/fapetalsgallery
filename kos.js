@@ -7,18 +7,28 @@ const cariBahan = id => (kew.bahan || []).find(b => b.id === id);
 const cariKiraan = id => (kew.kiraan || []).find(k => k.id === id);
 let bahanEdit = null, edKira = null, cariBhn = "";
 
-// Kos satu baris. null = bahan/bunga sudah dipadam.
+// Ikut "Calculator Sheet": upah = kos bahan, untung = kos bahan / 1.5, kecuali diisi sendiri.
+// Kos satu baris (bahan sahaja). null = bahan/bunga sudah dipadam.
 function kosBaris(x, dilalui = new Set()) {
   if (x.t === "lain") return x.kos;
   if (x.t === "bahan") { const b = cariBahan(x.id); return b && UNIT[x.unit][0] === UNIT[b.unit][0] ? x.qty * kosUnit(b) * UNIT[x.unit][1] / UNIT[b.unit][1] : null; }
   const k = cariKiraan(x.id);
-  if (!k || dilalui.has(k.id)) return null;
-  return x.qty * jumlahKira(k, new Set([...dilalui, k.id])).kos;
+  return !k || dilalui.has(k.id) ? null : x.qty * jumlahKira(k, new Set([...dilalui, k.id])).bahan;
 }
+const kosong = v => v === "" || v === undefined || v === null;
 function jumlahKira(k, dilalui) {
-  const nilai = k.baris.map(x => kosBaris(x, dilalui));
-  const bahan = nilai.reduce((s, n) => s + (n || 0), 0), kos = bahan + (k.upah || 0);
-  return { bahan, kos, cadangan: kos * (1 + (k.margin || 0) / 100), hilang: nilai.includes(null) };
+  let terus = 0, bahanAnak = 0, upahAnak = 0, untungAnak = 0, hilang = false;
+  for (const x of k.baris) {
+    if (x.t !== "bunga") { const n = kosBaris(x, dilalui); if (n === null) hilang = true; else terus += n; continue; }
+    const anak = cariKiraan(x.id);
+    if (!anak || dilalui.has(anak.id)) { hilang = true; continue; }
+    const r = jumlahKira(anak, new Set([...dilalui, anak.id]));
+    bahanAnak += x.qty * r.bahan; upahAnak += x.qty * r.upah; untungAnak += x.qty * r.untung; hilang ||= r.hilang;
+  }
+  const bahan = terus + bahanAnak;
+  const upah = upahAnak + (kosong(k.upah) ? terus : k.upah);
+  const untung = untungAnak + (kosong(k.untung) ? terus / 1.5 : k.untung);
+  return { bahan, upah, untung, kos: bahan + upah, cadangan: bahan + upah + untung, hilang };
 }
 
 /* ---------- Bahan mentah ---------- */
@@ -70,16 +80,17 @@ function halamanBahan() {
 }
 
 /* ---------- Kalkulator kos ---------- */
-const kiraBaru = jenis => ({ id: null, nama: "", jenis, baris: [], upah: 0, margin: 0, kodProduk: "" });
+const kiraBaru = jenis => ({ id: null, nama: "", jenis, baris: [], upah: "", untung: "", kodProduk: "" });
 function lukisJumlah() {
   if (!edKira || !$("#jumlahKos")) return;
   const r = jumlahKira(edKira, new Set([edKira.id]));
   edKira.baris.forEach((x, i) => { const el = $(`[data-nilai="${i}"]`); if (el) { const n = kosBaris(x, new Set([edKira.id])); el.textContent = n === null ? "⚠️" : sen(n); } });
   const p = [...TETAPAN.produk, ...drafStok.data].find(p => p.kod.toLowerCase() === edKira.kodProduk.toLowerCase());
   $("#jumlahKos").innerHTML = `<p class="jumlah"><span>${t("Kos bahan", "Material cost")}</span><span>${sen(r.bahan)}</span></p>
-    <p class="jumlah"><span>${t("Upah", "Labour")}</span><span>${sen(edKira.upah || 0)}</span></p>
+    <p class="jumlah"><span>${t("Upah", "Labour")}</span><span>${sen(r.upah)}</span></p>
     <p class="jumlah besar"><span>${t("Kos pengeluaran", "Production cost")}</span><span>${rm(r.kos)}</span></p>
-    <p class="jumlah"><span>${t("Cadangan harga jual", "Suggested price")} (+${edKira.margin || 0}%)</span><span>${rm(r.cadangan)}</span></p>
+    <p class="jumlah"><span>${t("Untung", "Profit")}</span><span>${sen(r.untung)}</span></p>
+    <p class="jumlah besar"><span>${t("Harga jual", "Sale price")}</span><span>${rm(r.cadangan)}</span></p>
     ${p ? `<p class="jumlah"><span>${t("Harga jual sekarang", "Current price")} ${esc(p.kod)}</span><span>${rm(p.harga)} (${t("untung", "profit")} ${duit(p.harga - r.kos)})</span></p>` : ""}
     ${r.hilang ? `<p class="ralat">${t("⚠️ Ada bahan yang sudah dipadam atau unit tidak sepadan.", "⚠️ A material was deleted or its unit no longer matches.")}</p>` : ""}`;
 }
@@ -103,7 +114,8 @@ function editorKira() {
     <button type="button" class="ikon" data-m="koslain">+ ${t("Kos lain", "Custom cost")}</button>
     <details><summary>+ ${t("Bahan baharu", "New material")}</summary><form id="bahanPantas">${borangBahan(null, true)}<button class="btn putih penuh">${t("Simpan dan guna", "Save and use")}</button></form></details>
     ${edKira.baris.map(barisKira).join("")}
-    <div class="dua"><label>${t("Upah (RM)", "Labour (RM)")}<input data-k-kira="upah" inputmode="decimal" value="${edKira.upah || ""}"></label><label>Markup %<input data-k-kira="margin" inputmode="decimal" value="${edKira.margin || ""}"></label></div>
+    <div class="dua"><label>${t("Upah (RM)", "Labour (RM)")}<input data-k-kira="upah" inputmode="decimal" placeholder="auto" value="${edKira.upah ?? ""}"></label><label>${t("Untung (RM)", "Profit (RM)")}<input data-k-kira="untung" inputmode="decimal" placeholder="auto" value="${edKira.untung ?? ""}"></label></div>
+    <p><small>${t("Kosong = ikut Excel: upah sama dengan kos bahan, untung = kos bahan ÷ 1.5.", "Blank = as in Excel: labour equals material cost, profit = material cost ÷ 1.5.")}</small></p>
     <label>${t("Kod produk di website (pilihan)", "Website product code (optional)")}<input data-k-kira="kodProduk" list="kodKos" value="${esc(edKira.kodProduk)}"></label>
     <datalist id="kodKos">${[...drafStok.data, ...TETAPAN.produk].map(p => `<option value="${esc(p.kod)}">${esc(p.nama)}</option>`).join("")}</datalist>
     <div id="jumlahKos"></div>
@@ -155,7 +167,7 @@ const ubahKira = e => {
   if (!edKira) return;
   const n = () => Math.max(0, nombor(el.value) || 0);
   const k = el.dataset.kKira;
-  if (k) edKira[k] = ["upah", "margin"].includes(k) ? n() : el.value;
+  if (k) edKira[k] = ["upah", "untung"].includes(k) ? (el.value.trim() === "" ? "" : n()) : el.value;
   if (el.dataset.b !== undefined) { const x = edKira.baris[el.dataset.b], j = el.dataset.kunci; x[j] = ["qty", "kos"].includes(j) ? n() : el.value; }
   if (k || el.dataset.b !== undefined) lukisJumlah();
 };
