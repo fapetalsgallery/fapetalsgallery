@@ -7,13 +7,20 @@
   const alertAsal = window.alert;
   window.alert = m => alertAsal(/GitHub/.test(m) ? t("Ditambah. Disimpan terus ke website.", "Added. Saved straight to the website.") : m);
 
+  const sama = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+  function kodKira(k) {
+    if (k.kodProduk) return k.kodProduk === "-" ? "" : k.kodProduk;
+    const perkataan = k.nama.toLowerCase().split(/[^a-z0-9-]+/), ada = semuaProduk().filter(p => perkataan.includes(p.kod.toLowerCase()));
+    return ada.length === 1 ? ada[0].kod : "";
+  }
+  const kiraProduk = kod => [...(kew.kiraan || [])].sort((a, b) => b.u - a.u).find(k => sama(kodKira(k), kod));
+
   // Kos seunit ikut kalkulator (kiraan terbaharu menang)
   function kemasKos() {
     if (!dibuka()) return;
     let ubah = false;
     for (const k of [...(kew.kiraan || [])].sort((a, b) => a.u - b.u)) {
-      if (!k.kodProduk) continue;
-      const p = semuaProduk().find(p => p.kod.toLowerCase() === k.kodProduk.toLowerCase()), r = jumlahKira(k, new Set([k.id]));
+      const kod = kodKira(k), p = kod && semuaProduk().find(p => sama(p.kod, kod)), r = jumlahKira(k, new Set([k.id]));
       if (!p || r.hilang) continue;
       const kos = +r.kos.toFixed(2);
       if (kew.kos[p.kod] !== kos) { kew.kos[p.kod] = kos; kew.kosU = { ...kew.kosU, [p.kod]: Date.now() }; ubah = true; }
@@ -32,15 +39,56 @@
       ${data.map(d => `<small>${d.b}: ${rm(d.s)} / ${rm(d.k)}</small><br>`).join("")}</div>`;
   };
 
+  // Kategori costing: admin tentukan sendiri
+  let tapisKat = "*", urusKat = false;
+  const katKos = () => kew.tetapan?.katKos || ["Flower", "Bouquet"];
+  const simpanKat = senarai => { kew.tetapan = { ...kew.tetapan, katKos: senarai, u: Date.now() }; simpanPeti(); };
+  const pilihanKat = k => `<option value="">${t("Tiada kategori", "No category")}</option>` + [...katKos()].sort(susun).map(x => `<option ${x === k ? "selected" : ""}>${esc(x)}</option>`).join("");
   halamanKira = function () {
-    const bahagian = (jenis, tajuk) => {
-      const list = (kew.kiraan || []).filter(k => (k.jenis === "bunga") === (jenis === "bunga")).sort((a, b) => susun(a.kodProduk || a.nama, b.kodProduk || b.nama));
-      return `<h2>${tajuk} (${list.length})</h2><button type="button" class="btn putih penuh" data-m="baru" data-jenis="${jenis}">+ ${tajuk}</button>
-        ${list.map(k => { const r = jumlahKira(k, new Set([k.id])); return `<div class="kad"><b>${k.kodProduk ? esc(k.kodProduk) + " · " : ""}${esc(k.nama)}</b>${r.hilang ? " ⚠️" : ""}<p>${t("Kos", "Cost")}: <b>${rm(r.kos)}</b> · ${t("Cadangan", "Suggested")}: ${rm(r.cadangan)}</p>
-          <button type="button" class="ikon" data-m="editkira" data-id="${k.id}">✏️ Edit</button> <button type="button" class="ikon" data-m="salinkira" data-id="${k.id}">⧉</button> <button type="button" class="ikon" data-m="padamkira" data-id="${k.id}">🗑️</button></div>`; }).join("")}`;
-    };
-    return `<div class="sempit"><h1>${t("Kalkulator Kos", "Costing Calculator")}</h1>${edKira ? editorKira() : ""}${bahagian("bunga", "Flower")}${bahagian("bouquet", "Bouquet")}</div>`;
+    const kat = k => katKos().includes(k.kategori) ? k.kategori : "";
+    const chip = (v, label) => `<button type="button" class="${tapisKat === v ? "btn" : "ikon"}" data-kk="tapis" data-v="${esc(v)}">${esc(label)}</button>`;
+    const list = (kew.kiraan || []).filter(k => tapisKat === "*" || kat(k) === tapisKat).sort((a, b) => susun(kodKira(a) || a.nama, kodKira(b) || b.nama));
+    const editor = edKira ? editorKira().replace('<div id="jumlahKos">', `<label>${t("Kategori", "Category")}<select data-kk="edkat">${pilihanKat(edKira.kategori)}</select></label>
+      <label><input type="checkbox" data-kk="komponen" ${edKira.jenis === "bunga" ? "checked" : ""}>${t("Boleh digunakan dalam costing lain (contoh: sekuntum bunga)", "Can be used inside other costings (e.g. a single flower)")}</label><div id="jumlahKos">`) : "";
+    return `<div class="sempit"><h1>${t("Kalkulator Kos", "Costing Calculator")}</h1>
+      <div class="pilih2"><button type="button" class="btn putih" data-m="baru" data-jenis="bouquet">+ ${t("Costing baharu", "New costing")}</button><button type="button" class="btn putih" data-kk="urus">🏷️ Category</button></div>
+      ${urusKat ? `<div class="kad">${katKos().map((x, i) => `<div class="pilihan"><input data-kk="nama" data-i="${i}" value="${esc(x)}"><button type="button" class="ikon" data-kk="buang" data-i="${i}">🗑️</button></div>`).join("")}
+        <label>${t("Kategori baharu (tekan Enter atau klik di luar)", "New category (press Enter or click outside)")}<input data-kk="tambah"></label></div>` : ""}
+      ${editor}
+      <div class="pilihan">${chip("*", t("Semua", "All"))}${[...katKos()].sort(susun).map(x => chip(x, x)).join("")}${chip("", t("Tiada kategori", "No category"))}</div>
+      ${list.map(k => { const r = jumlahKira(k, new Set([k.id])); return `<div class="kad"><b>${kodKira(k) ? esc(kodKira(k)) + " · " : ""}${esc(k.nama)}</b>${r.hilang ? " ⚠️" : ""}<p>${t("Kos", "Cost")}: <b>${rm(r.kos)}</b> · ${t("Cadangan", "Suggested")}: ${rm(r.cadangan)}</p>
+        <label>${t("Kategori", "Category")}<select data-kk="kad" data-id="${k.id}">${pilihanKat(k.kategori)}</select></label>
+        <button type="button" class="ikon" data-m="editkira" data-id="${k.id}">✏️ Edit</button> <button type="button" class="ikon" data-m="salinkira" data-id="${k.id}">⧉</button> <button type="button" class="ikon" data-m="padamkira" data-id="${k.id}">🗑️</button></div>`; }).join("")}</div>`;
   };
+  const tukarKatKiraan = (lama, baru) => (kew.kiraan || []).forEach(k => { if (k.kategori === lama) { k.kategori = baru; k.u = Date.now(); } });
+  document.addEventListener("click", e => {
+    const b = e.target.closest("button[data-kk]");
+    if (!b || !dibuka()) return;
+    const { kk, v, i } = b.dataset;
+    if (kk === "tapis") tapisKat = v;
+    if (kk === "urus") urusKat = !urusKat;
+    if (kk === "buang") {
+      const x = katKos()[i];
+      if (!confirm(`${t("Padam kategori ini? Item tidak dipadam.", "Delete this category? Items are kept.")} ${x}`)) return;
+      tukarKatKiraan(x, ""); simpanKat(katKos().filter(k => k !== x)); tapisKat = "*";
+    }
+    semulaKos();
+  });
+  document.addEventListener("change", e => {
+    const el = e.target, { kk, i, id } = el.dataset;
+    if (!kk || !dibuka()) return;
+    const v = el.type === "checkbox" ? el.checked : el.value.trim();
+    if (kk === "edkat") { edKira.kategori = v; return; }
+    if (kk === "komponen") edKira.jenis = v ? "bunga" : "bouquet";
+    if (kk === "kad") { const k = cariKiraan(id); k.kategori = v; k.u = Date.now(); simpanPeti(); }
+    if (kk === "tambah") { if (!v || katKos().includes(v)) return; simpanKat([...katKos(), v]); }
+    if (kk === "nama") {
+      const lama = katKos()[i];
+      if (!v || katKos().includes(v)) { el.value = lama; return; }
+      tukarKatKiraan(lama, v); simpanKat(katKos().map(k => k === lama ? v : k)); if (tapisKat === lama) tapisKat = v;
+    }
+    semulaKos();
+  });
 
   // Halaman Product
   let cari = "";
@@ -48,17 +96,40 @@
   const simpanSumber = s => s === "stok" ? simpanDraf("fa_drafstok", drafStok) : simpanDraf("fa_draf", draf);
   function halamanProduk() {
     const medanP = (s, i, k, label, v, mode = "text") => `<label>${label}<input data-ps="${s}" data-i="${i}" data-pk="${k}" inputmode="${mode}" value="${esc(v ?? "")}"></label>`;
-    const kumpulan = (s, tajuk) => `<h2>${tajuk} (${senaraiDari(s).length})</h2>` + senaraiDari(s).map((p, i) => ({ p, i })).sort((a, b) => susun(a.p.kod, b.p.kod)).map(({ p, i }) => `<div class="kad produkAdmin" data-cari="${esc(`${p.kod} ${p.nama} ${p.kat}`.toLowerCase())}">
-      <b>${esc(p.kod)}</b> · ${t("Kos seunit", "Unit cost")}: ${kew.kos[p.kod] === undefined ? "-" : rm(kew.kos[p.kod])}${gambar(p)}
-      ${medanP(s, i, "nama", t("Nama", "Name"), p.nama)}<div class="dua">${medanP(s, i, "harga", t("Harga (RM)", "Price (RM)"), p.harga, "decimal")}${s === "stok" ? medanP(s, i, "stok", t("Stok", "Stock"), p.stok, "numeric") : medanP(s, i, "kat", t("Kategori", "Category"), p.kat)}</div>
-      ${medanP(s, i, "info", t("Penerangan", "Description"), p.info)}
-      <label>${t("Tukar gambar", "Change photo")}<input type="file" accept="image/*" data-pf="${s}" data-i="${i}"></label>
-      <button type="button" class="ikon" data-pp="${s}" data-i="${i}">🗑️ ${t("Padam", "Delete")}</button></div>`).join("");
+    const awalan = p => (String(p.kod).match(/^[A-Za-z]+/)?.[0] || "#").toUpperCase();
+    const semua = ["stok", "produk"].flatMap(s => senaraiDari(s).map((p, i) => ({ s, p, i }))).sort((a, b) => susun(a.p.kod, b.p.kod));
+    const kad = ({ s, p, i }) => {
+      const pautan = kiraProduk(p.kod);
+      return `<div class="kad produkAdmin" data-cari="${esc(`${p.kod} ${p.nama} ${p.kat}`.toLowerCase())}"><b>${esc(p.kod)}</b> · ${s === "stok" ? "Ready stock" : "Pre-order"}${gambar(p)}
+        <label>Costing<select data-kos="pautan" data-kod="${esc(p.kod)}"><option value="">${t("Tiada", "None")}</option>${[...(kew.kiraan || [])].sort((a, b) => susun(a.nama, b.nama)).map(k => `<option value="${k.id}" ${k === pautan ? "selected" : ""}>${esc(k.nama)}</option>`).join("")}</select></label>
+        <label>${t("Kos seunit (RM)", "Unit cost (RM)")}<input data-kos="nilai" data-kod="${esc(p.kod)}" inputmode="decimal" value="${kew.kos[p.kod] ?? ""}" ${pautan ? "readonly" : ""}></label>
+        ${pautan && jumlahKira(pautan, new Set([pautan.id])).hilang ? `<p class="ralat">⚠️ ${t("Costing ini ada bahan yang hilang. Edit dahulu.", "This costing has a missing material. Edit it first.")}</p>` : ""}
+        ${medanP(s, i, "nama", t("Nama", "Name"), p.nama)}<div class="dua">${medanP(s, i, "harga", t("Harga (RM)", "Price (RM)"), p.harga, "decimal")}${s === "stok" ? medanP(s, i, "stok", t("Stok", "Stock"), p.stok, "numeric") : medanP(s, i, "kat", t("Kategori", "Category"), p.kat)}</div>
+        ${medanP(s, i, "info", t("Penerangan", "Description"), p.info)}
+        <label>${t("Tukar gambar", "Change photo")}<input type="file" accept="image/*" data-pf="${s}" data-i="${i}"></label>
+        <button type="button" class="ikon" data-pp="${s}" data-i="${i}">🗑️ ${t("Padam", "Delete")}</button></div>`;
+    };
+    const kod = [...new Set(semua.map(x => awalan(x.p)))];
     return `<div class="sempit"><h1>Product</h1><p><a class="ikon" href="#admin">+ ${t("Tambah item (di Shop)", "Add item (in Shop)")}</a></p>
       <input type="search" id="cariProduk" placeholder="${t("Cari kod atau nama", "Search code or name")}" value="${esc(cari)}">
-      ${kumpulan("stok", "Ready stock")}${kumpulan("produk", "Pre-order")}</div>`;
+      ${kod.map(a => { const l = semua.filter(x => awalan(x.p) === a); return `<details class="kumpulan" open><summary><b>Code ${esc(a)} (${l.length})</b></summary>${l.map(kad).join("")}</details>`; }).join("")}</div>`;
   }
-  const tapis = () => document.querySelectorAll(".produkAdmin").forEach(el => { el.hidden = !el.dataset.cari.includes(cari); });
+  document.addEventListener("change", e => {
+    const el = e.target, { kos, kod } = el.dataset;
+    if (!kos || !dibuka()) return;
+    if (kos === "pautan") {
+      (kew.kiraan || []).forEach(k => { if (sama(kodKira(k), kod) && k.id !== el.value) { k.kodProduk = "-"; k.u = Date.now(); } });
+      const k = cariKiraan(el.value);
+      if (k) { k.kodProduk = kod; k.u = Date.now(); }
+      simpanPeti(); kemasKos(); return semulaAdmin();
+    }
+    if (el.readOnly) return;
+    const v = el.value.trim(), n = nombor(v);
+    if (v && !(n >= 0)) { el.value = kew.kos[kod] ?? ""; return; }
+    if (v) kew.kos[kod] = n; else delete kew.kos[kod];
+    kew.kosU = { ...kew.kosU, [kod]: Date.now() }; simpanPeti();
+  });
+  const tapis = () => { document.querySelectorAll(".produkAdmin").forEach(el => { el.hidden = !el.dataset.cari.includes(cari); }); document.querySelectorAll(".kumpulan").forEach(g => { g.hidden = !g.querySelector(".produkAdmin:not([hidden])"); }); };
   document.addEventListener("input", e => { if (e.target.id === "cariProduk") { cari = e.target.value.toLowerCase(); tapis(); } });
   document.addEventListener("change", async e => {
     const el = e.target, { ps, pf, pk, i } = el.dataset;
