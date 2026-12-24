@@ -165,3 +165,4 @@ const TETAPAN = {
     {"nama":"Putrajaya","caj":"","buka":true}
   ]
 };
+
