@@ -30,7 +30,7 @@ function halamanTempahan() {
     <h2>${t("Maklumat pada invois", "Invoice details")}</h2>
     <form id="tetapanDok" class="kad">
       <label>${t("Alamat kedai (pilihan)", "Shop address (optional)")}<textarea name="alamat">${esc(kew.tetapan?.alamat || "")}</textarea></label>
-      <label>${t("Maklumat bayaran: nama bank, no. akaun, nama pemilik (pilihan)", "Payment details: bank, account number, holder (optional)")}<textarea name="bayaran">${esc(kew.tetapan?.bayaran || "")}</textarea></label>
+      <label>${t("Maklumat bayaran: nama bank, no. akaun, nama pemilik (pilihan)", "Payment details: bank, account number, holder (optional)")}<textarea name="bayaran" rows="3" placeholder="Account Name : (nama pemilik)&#10;Account No : (no. akaun) (nama bank)">${esc(kew.tetapan?.bayaran || "")}</textarea></label>
       <button class="btn penuh">${t("Simpan", "Save")}</button></form></div>`;
 }
 

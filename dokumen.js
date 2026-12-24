@@ -57,39 +57,165 @@ function binaPdf(baris) {
 function muatBlob(nama, blob) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nama; a.click();
 }
-function hantarPdf(nama, baris, kongsi) {
-  const blob = binaPdf(baris), fail = new File([blob], nama, { type: blob.type });
+const hantarPdf = (nama, baris, kongsi) => keluarFail(nama, binaPdf(baris), kongsi);
+function keluarFail(nama, blob, kongsi) {
+  const fail = new File([blob], nama, { type: blob.type });
   if (kongsi && navigator.canShare?.({ files: [fail] })) return navigator.share({ files: [fail] }).catch(() => {});
   if (kongsi) alert(t("Browser ini tidak boleh kongsi fail. PDF dimuat turun; lampirkan di WhatsApp.", "This browser cannot share files. The PDF is downloaded; attach it in WhatsApp."));
   muatBlob(nama, blob);
 }
 
 /* ---------- Dokumen pesanan ---------- */
+const EMEL_KEDAI = "fapetalsgallery@gmail.com";
+const subJumlah = j => j.item.reduce((s, i) => s + i.harga * i.qty, 0);
 const jumlahOrder = j => jumlahItem(j) + (j.pos || 0);
 const diterima = j => j.bayar !== false ? jumlahOrder(j) : (j.deposit || 0);
 const baki = j => Math.max(0, jumlahOrder(j) - diterima(j));
-const noDok = (awalan, j) => `${awalan}-${(j.no || j.id).replace(/^FA-/, "").toUpperCase().slice(-6)}`;
-const tajukDok = { sh: ["SH", "SEBUT HARGA", "QUOTATION"], inv: ["INV", "INVOIS", "INVOICE"], resit: ["RS", "RESIT", "RECEIPT"] };
-const namaDok = (jenis, j) => `${noDok(tajukDok[jenis][0], j)}.pdf`;
+const tajukDok = { sh: ["QUO", "Sebut harga", "Quotation"], inv: ["INV", "Invois", "Invoice"], resit: ["RCT", "Resit", "Receipt"] };
+function noDok(awalan, j) {
+  const m = /^FAPG0*(\d+)$/i.exec(j.no || "");
+  const n = m ? m[1].padStart(4, "0") : (j.no || j.id).replace(/^FA-/, "").toUpperCase().slice(-6);
+  return `FAPG/${awalan}/${(j.tarikh || isoTarikh(new Date())).slice(2, 4)}/${n}`;
+}
+const namaDok = (jenis, j) => `${noDok(tajukDok[jenis][0], j).replace(/\//g, "-")}.pdf`;
+function barisRingkasan(jenis, j) {
+  const r = [["SUB TOTAL", subJumlah(j)]];
+  if (j.diskaun) r.push(["DISCOUNT", j.diskaun]);
+  if (j.pos) r.push(["SHIPPING", j.pos]);
+  r.push(["TOTAL", jumlahOrder(j), true]);
+  if (jenis === "inv" && diterima(j) > 0) {
+    if (j.bayar !== false) r.push(["PAID", diterima(j), true]);
+    else r.push(["DEPOSIT", j.deposit, true]);
+    r.push(["BALANCE", baki(j), true]);
+  }
+  if (jenis === "resit") r.push(["PAID", diterima(j), true], ["BALANCE", baki(j), true]);
+  return r;
+}
+// Teks ringkas untuk WhatsApp
 function barisDok(jenis, j) {
-  const [awalan, ms, en] = tajukDok[jenis], arahan = kew.tetapan?.bayaran?.trim(), alamatKedai = kew.tetapan?.alamat?.trim();
+  const [awalan, ms, en] = tajukDok[jenis], arahan = kew.tetapan?.bayaran?.trim();
   return [
-    { kiri: "FA PETALS GALLERY", tebal: true, saiz: 16 }, { kiri: "WhatsApp +60176450729" }, ...(alamatKedai ? [{ kiri: alamatKedai }] : []), {},
-    { kiri: t(ms, en), kanan: noDok(awalan, j), tebal: true, saiz: 14 },
-    { kiri: `${t("Tarikh dikeluarkan", "Issued")}: ${isoTarikh(new Date())}` },
-    { kiri: `${t("Kepada", "To")}: ${j.nama}${j.tel ? " (" + j.tel + ")" : ""}` },
-    ...(j.alamat ? [{ kiri: `${t("Alamat", "Address")}: ${j.alamat}` }] : []),
+    { kiri: "FA PETALS GALLERY" },
+    { kiri: t(ms, en), kanan: noDok(awalan, j) },
+    { kiri: `${t("Kepada", "To")}: ${j.nama}` },
     ...(j.perlu ? [{ kiri: `${t("Tarikh diperlukan", "Date needed")}: ${j.perlu}` }] : []),
-    { garis: true },
     ...j.item.map(i => ({ kiri: `${i.nama} x ${i.qty} @ ${rm(i.harga)}`, kanan: rm(i.harga * i.qty) })),
-    ...(j.pos ? [{ kiri: t("Caj pos", "Shipping"), kanan: rm(j.pos) }] : []),
-    { garis: true },
-    { kiri: t("JUMLAH", "TOTAL"), kanan: rm(jumlahOrder(j)), tebal: true, saiz: 13 },
-    ...(jenis === "sh" ? [{}, { kiri: t("Sebut harga ini belum mengesahkan tempahan. Sila sahkan melalui WhatsApp.", "This quotation does not confirm a booking. Please confirm on WhatsApp.") }]
-      : [{ kiri: t("Bayaran diterima", "Amount received"), kanan: rm(diterima(j)) }, { kiri: t("Baki", "Balance"), kanan: rm(baki(j)), tebal: true }]),
-    ...(jenis !== "resit" && arahan ? [{}, { kiri: t("Maklumat bayaran:", "Payment details:"), tebal: true }, { kiri: arahan }] : []),
-    {}, { kiri: t("Terima kasih!", "Thank you!") }
+    ...barisRingkasan(jenis, j).map(([label, nilai]) => ({ kiri: label, kanan: rm(nilai) })),
+    ...(jenis === "sh" ? [{ kiri: t("Sebut harga ini belum mengesahkan tempahan. Sila sahkan melalui WhatsApp.", "This quotation does not confirm a booking. Please confirm on WhatsApp.") }] : []),
+    ...(jenis !== "resit" && arahan ? [{ kiri: t("Maklumat bayaran:", "Payment details:") }, { kiri: arahan }] : []),
+    { kiri: t("Terima kasih!", "Thank you!") }
   ];
+}
+
+/* ---------- PDF ikut design kedai ---------- */
+let asetDok = null;
+function muatAset() {
+  if (asetDok) return asetDok;
+  const gambar = src => new Promise((ok, gagal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = gagal; i.src = src; });
+  const huruf = (nama, src, opsyen) => new FontFace(nama, `url(${src})`, opsyen).load().then(f => document.fonts.add(f));
+  asetDok = Promise.all([gambar("dok-sh.jpg"), gambar("dok-inv.jpg"), gambar("dok-resit.jpg"),
+    huruf("DokTeks", "dok-teks.ttf", { weight: "400 700" }), huruf("DokNama", "dok-nama.ttf")])
+    .then(([sh, inv, resit]) => ({ sh, inv, resit }));
+  asetDok.catch(() => { asetDok = null; });
+  return asetDok;
+}
+const rmDok = n => "RM " + n.toFixed(2);
+// Koordinat ikut helaian 745 x 1053 (A4)
+function lukisDok(jenis, j, latar) {
+  const halaman = [];
+  let x, c;
+  const huruf = (saiz, berat = 400, keluarga = "DokTeks", jarak = 0) => { x.font = `${berat} ${saiz}px ${keluarga}, serif`; if ("letterSpacing" in x) x.letterSpacing = jarak + "px"; };
+  const teks = (s, kiri, y, jajar = "left", lebar) => { x.textAlign = jajar; lebar ? x.fillText(s, kiri, y, lebar) : x.fillText(s, kiri, y); };
+  const garis = y => x.fillRect(74, y, 596, 1.8);
+  const lipat = (s, lebar) => String(s).split("\n").flatMap(baris => {
+    const hasil = [""];
+    baris.split(/\s+/).forEach(p => {
+      const i = hasil.length - 1, cuba = (hasil[i] + " " + p).trim();
+      if (hasil[i] && x.measureText(cuba).width > lebar) hasil.push(p); else hasil[i] = cuba;
+    });
+    return hasil.filter(Boolean);
+  });
+  const jadual = () => {
+    garis(397); garis(464); huruf(20, 500, "DokTeks", 2);
+    teks("DESCRIPTION", 74, 440); teks("PRICE", 333, 440); teks("QTY", 458, 440); teks("TOTAL", 574, 440);
+  };
+  const baru = () => {
+    c = document.createElement("canvas"); c.width = 1241; c.height = 1754; halaman.push(c);
+    x = c.getContext("2d"); x.drawImage(latar, 0, 0, 1241, 1754); x.scale(1241 / 745, 1241 / 745); x.fillStyle = "#111";
+    const tajuk = tajukDok[jenis][2];
+    huruf(18); teks(`${tajuk} To :`, 74, 314); teks(`${tajuk} No : ${noDok(tajukDok[jenis][0], j)}`, 426, 314, "left", 290);
+    const d = new Date();
+    teks("Date", 426, 336); teks(`: ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`, 500, 336);
+    if (j.perlu) { teks("Needed", 426, 358); teks(`: ${j.perlu.split("-").reverse().map(Number).join("/")}`, 500, 358); }
+    huruf(22, 400, "DokNama", 1); teks(String(j.nama || "-").toUpperCase(), 74, 345, "left", 340);
+    huruf(14.5, 400, "DokTeks", .4);
+    lipat([j.alamat, j.tel].filter(Boolean).join("\n"), 340).slice(0, 2).forEach((s, i) => teks(s, 76, 367 + i * 18, "left", 340));
+    huruf(15); teks("+6017-6450729", 317, 823); teks(EMEL_KEDAI, 317, 852);
+    jadual();
+  };
+  baru();
+  x.save(); huruf(15.5, 400, "DokTeks", .6);
+  const item = j.item.map(i => ({ ...i, baris: lipat(i.nama, 235).slice(0, 3) }));
+  x.restore();
+  const ringkasan = barisRingkasan(jenis, j), arahan = jenis === "resit" ? "" : (kew.tetapan?.bayaran || "").trim();
+  const jarakR = ringkasan.length > 4 ? 30 : 37;
+  const garisMaks = 796 - 38 - (ringkasan.length - 1) * jarakR;
+  const tambahan = item.reduce((s, i) => s + (i.baris.length - 1) * 18, 0);
+  // jarak baris: lega seperti design (52), dirapatkan jika item banyak
+  const jarak = item.length > 1 ? Math.max(30, Math.min(52, (garisMaks - 530 - tambahan) / (item.length - 1))) : 52;
+  let y = 499, akhir = 499;
+  item.forEach((i, n) => {
+    const tinggi = (i.baris.length - 1) * 18, selepas = item.length - n - 1;
+    if (y + tinggi + 31 > (selepas ? 780 : garisMaks)) { garis(akhir + 24); baru(); y = 499; }
+    huruf(15.5, 400, "DokTeks", .6);
+    i.baris.forEach((s, k) => teks(s, 74, y + k * 18, "left", 245));
+    teks(rmDok(i.harga), 405, y, "right"); teks(String(i.qty), 479, y, "center"); teks(rmDok(i.harga * i.qty), 667, y, "right");
+    akhir = y + tinggi; y = akhir + jarak;
+  });
+  const bawah = Math.min(garisMaks, Math.max(akhir + 31, 634));
+  garis(bawah);
+  ringkasan.forEach(([label, nilai, tebal], n) => {
+    const yy = bawah + 38 + n * jarakR;
+    huruf(16.5, 700, "DokTeks", .4); teks(label, 449, yy);
+    huruf(16.5, tebal ? 700 : 400, "DokTeks", .8); teks(rmDok(nilai), 667, yy, "right");
+  });
+  if (arahan) {
+    huruf(15.5, 700, "DokTeks", .8); teks("Send Payment To :", 74, bawah + 46);
+    huruf(14.5, 400, "DokTeks", .3);
+    lipat(arahan, 350).slice(0, 6).forEach((s, i) => teks(s, 74, bawah + 82 + i * 19, "left", 355));
+  }
+  if (jenis === "sh") {
+    huruf(12.5);
+    teks("This quotation does not confirm a booking. Please confirm on WhatsApp.", 372, 798, "center");
+  }
+  return halaman;
+}
+function pdfGambar(halaman) {
+  const obj = ["<</Type/Catalog/Pages 2 0 R>>", ""];
+  const anak = halaman.map(c => {
+    const jpg = atob(c.toDataURL("image/jpeg", .9).split(",")[1]);
+    obj.push(`<</Type/XObject/Subtype/Image/Width ${c.width}/Height ${c.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>stream\n${jpg}\nendstream`);
+    const img = obj.length, isi = "q 595 0 0 842 0 0 cm /G Do Q";
+    obj.push(`<</Length ${isi.length}>>stream\n${isi}\nendstream`);
+    const kandungan = obj.length;
+    obj.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</G ${img} 0 R>>>>/Contents ${kandungan} 0 R>>`);
+    return `${obj.length} 0 R`;
+  });
+  obj[1] = `<</Type/Pages/Kids[${anak.join(" ")}]/Count ${anak.length}>>`;
+  let pdf = "%PDF-1.4\n";
+  const letak = obj.map((o, i) => { const p = pdf.length; pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; return p; });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${obj.length + 1}\n0000000000 65535 f \n${letak.map(p => String(p).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<</Size ${obj.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`;
+  return new Blob([Uint8Array.from(pdf, ch => ch.charCodeAt(0) & 255)], { type: "application/pdf" });
+}
+async function hantarDok(jenis, j, kongsi) {
+  try {
+    const aset = await muatAset();
+    keluarFail(namaDok(jenis, j), pdfGambar(lukisDok(jenis, j, aset[jenis])), kongsi);
+  } catch (ralat) {
+    console.error(ralat);
+    alert(t("Gagal jana PDF. Pastikan semua fail dok-... sudah diupload.", "Could not create the PDF. Make sure all the dok-... files are uploaded."));
+  }
 }
 function teksDok(jenis, j) {
   return barisDok(jenis, j).filter(b => !b.garis && b.kiri).map(b => b.kanan ? `${b.kiri}: ${b.kanan}` : b.kiri).join("\n");
@@ -99,13 +225,13 @@ const waPelanggan = (tel, teks) => {
   if (n.startsWith("0")) n = "6" + n;
   return `https://wa.me/${n}?text=${encodeURIComponent(teks)}`;
 };
-const butangDok = j => `<div class="kotak-dok"><b>${t("Dokumen", "Documents")}</b>${Object.keys(tajukDok).map(jenis => {
+const butangDok = j => (muatAset().catch(() => {}), `<div class="kotak-dok"><b>${t("Dokumen", "Documents")}</b>${Object.keys(tajukDok).map(jenis => {
   const label = t(tajukDok[jenis][1], tajukDok[jenis][2]);
   if (jenis === "resit" && !(diterima(j) > 0)) return `<p><small>${t("Resit hanya selepas deposit atau bayaran direkod.", "A receipt is available once a deposit or payment is recorded.")}</small></p>`;
   return `<p>${label}<br><button type="button" class="ikon" data-d="muat" data-jenis="${jenis}" data-id="${j.id}">⬇️ PDF</button>
     <button type="button" class="ikon" data-d="kongsi" data-jenis="${jenis}" data-id="${j.id}">📤 ${t("Kongsi PDF", "Share PDF")}</button>
     <a class="ikon" target="_blank" rel="noreferrer" href="${esc(waPelanggan(j.tel, teksDok(jenis, j)))}">💬 WhatsApp</a></p>`;
-}).join("")}</div>`;
+}).join("")}</div>`);
 
 function failKalendar(j) {
   const hari = j.perlu.replace(/-/g, "");
@@ -120,5 +246,5 @@ document.addEventListener("click", e => {
   const j = kew.jualan.find(x => x.id === b.dataset.id);
   if (!j) return;
   if (b.dataset.d === "ics") return muatBlob(`tempahan-${j.perlu}.ics`, new Blob([failKalendar(j)], { type: "text/calendar" }));
-  hantarPdf(namaDok(b.dataset.jenis, j), barisDok(b.dataset.jenis, j), b.dataset.d === "kongsi");
+  hantarDok(b.dataset.jenis, j, b.dataset.d === "kongsi");
 });
