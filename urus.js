@@ -8,8 +8,8 @@ const angka = s => String(s).trim() === "" ? 0 : nombor(s);
 
 function peringatanAdmin() {
   const dekat = kew.jualan.filter(j => aktifOrder(j) && hariLagi(j.perlu) <= 3).length;
-  const rendah = (kew.stok || []).filter(s => s.qty <= s.min).length;
-  return dekat || rendah ? `<div class="sempit nota">${dekat ? `🔔 <a href="#admin-tempahan">${t(`${dekat} tempahan dalam 3 hari atau sudah lewat`, `${dekat} booking(s) due within 3 days or overdue`)}</a><br>` : ""}${rendah ? `📦 <a href="#admin-stok">${t(`${rendah} stok hampir habis`, `${rendah} stock item(s) running low`)}</a>` : ""}</div>` : "";
+  const rendah = (kew.bahan || []).filter(stokRendah).length;
+  return dekat || rendah ? `<div class="sempit nota">${dekat ? `🔔 <a href="#admin-tempahan">${t(`${dekat} tempahan dalam 3 hari atau sudah lewat`, `${dekat} booking(s) due within 3 days or overdue`)}</a><br>` : ""}${rendah ? `📦 <a href="#admin-bahan">${t(`${rendah} stok hampir habis`, `${rendah} stock item(s) running low`)}</a>` : ""}</div>` : "";
 }
 
 function halamanTempahan() {
@@ -32,20 +32,6 @@ function halamanTempahan() {
       <label>${t("Alamat kedai (pilihan)", "Shop address (optional)")}<textarea name="alamat">${esc(kew.tetapan?.alamat || "")}</textarea></label>
       <label>${t("Maklumat bayaran: nama bank, no. akaun, nama pemilik (pilihan)", "Payment details: bank, account number, holder (optional)")}<textarea name="bayaran">${esc(kew.tetapan?.bayaran || "")}</textarea></label>
       <button class="btn penuh">${t("Simpan", "Save")}</button></form></div>`;
-}
-
-function halamanStok() {
-  const list = [...(kew.stok || [])].sort((a, b) => a.nama.localeCompare(b.nama));
-  return `<div class="sempit"><h1>${t("Stok Bahan", "Material Stock")}</h1>
-    <form id="stokBahan" class="kad">${medanForm("nama", t("Nama bahan", "Material name"))}
-      <div class="dua">${medanForm("qty", t("Kuantiti", "Quantity"), 'inputmode="decimal"')}${medanForm("unit", "Unit", `placeholder="${t("pcs, gulung", "pcs, rolls")}"`)}</div>
-      ${medanForm("min", t("Amaran bila tinggal", "Warn when down to"), 'inputmode="decimal" value="5"')}
-      <button class="btn penuh">+ ${t("Tambah stok", "Add stock item")}</button></form>
-    <p><small>${t("Stok tidak ditolak automatik. Kemas kini selepas guna atau beli.", "Stock is not deducted automatically. Update it after using or buying.")}</small></p>
-    ${list.map(s => `<div class="kad"><b>${esc(s.nama)}</b> ${s.qty <= s.min ? `<span class="label ralat">${t("Hampir habis", "Low")}</span>` : ""}
-      <label>${t("Baki", "Left")} (${esc(s.unit || "unit")})<input inputmode="decimal" data-bahan="${s.id}" value="${s.qty}"></label>
-      <button type="button" class="ikon" data-u="tolak" data-id="${s.id}">−1</button> <button type="button" class="ikon" data-u="tambah" data-id="${s.id}">+1</button>
-      <button type="button" class="ikon" data-u="padamstok" data-id="${s.id}" aria-label="${t("Padam", "Delete")}">🗑️</button></div>`).join("")}</div>`;
 }
 
 const kasar = s => s.asas + s.elaun + s.ot;
@@ -106,8 +92,6 @@ document.addEventListener("click", e => {
   const b = e.target.closest("[data-u]");
   if (!b || !dibuka()) return;
   const { u, id } = b.dataset;
-  if (u === "tolak" || u === "tambah") { const s = kew.stok.find(x => x.id === id); s.qty = Math.max(0, +(s.qty + (u === "tambah" ? 1 : -1)).toFixed(2)); s.u = Date.now(); simpanSemula(); }
-  if (u === "padamstok" && confirm(t("Padam stok ini?", "Delete this stock item?"))) buang("stok", id);
   if (u === "padamstaf" && confirm(t("Padam staf ini? Payslip lama kekal.", "Delete this staff member? Old payslips stay."))) buang("staf", id);
   if (u === "padamslip" && confirm(t("Padam payslip ini?", "Delete this payslip?"))) buang("slip", id);
   if (u === "slip" || u === "kongsislip") { const s = kew.slip.find(x => x.id === id); hantarPdf(`payslip-${s.bulan}-${s.nama.replace(/[^\w]+/g, "-")}.pdf`, barisSlip(s), u === "kongsislip"); }
@@ -116,23 +100,12 @@ document.addEventListener("click", e => {
 document.addEventListener("change", e => {
   if (!dibuka()) return;
   if (e.target.id === "bulanGaji" && e.target.value) { bulanGaji = e.target.value; papar(); }
-  const id = e.target.dataset.bahan;
-  if (id) {
-    const n = nombor(e.target.value);
-    if (!e.target.value.trim() || !(n >= 0)) { alert(t("Masukkan nombor sahaja.", "Numbers only.")); return papar(); }
-    Object.assign(kew.stok.find(x => x.id === id), { qty: n, u: Date.now() }); simpanSemula();
-  }
 });
 document.addEventListener("submit", e => {
   const f = e.target;
-  if (!dibuka() || !["tetapanDok", "stokBahan", "stafBaru", "slipBaru"].includes(f.id)) return;
+  if (!dibuka() || !["tetapanDok", "stafBaru", "slipBaru"].includes(f.id)) return;
   const v = Object.fromEntries(new FormData(f));
   if (f.id === "tetapanDok") { kew.tetapan = { alamat: v.alamat.trim(), bayaran: v.bayaran.trim(), u: Date.now() }; simpanSemula(); return alert(t("Disimpan.", "Saved.")); }
-  if (f.id === "stokBahan") {
-    const qty = nombor(v.qty), min = angka(v.min);
-    if (!v.nama.trim() || !v.qty.trim() || !(qty >= 0) || !(min >= 0)) return alert(t("Isi nama dan kuantiti.", "Enter a name and quantity."));
-    kew.stok = [...(kew.stok || []), { id: idBaru(), nama: v.nama.trim(), unit: v.unit.trim(), qty, min, u: Date.now() }];
-  }
   if (f.id === "stafBaru") {
     const asas = nombor(v.asas);
     if (!v.nama.trim() || !v.asas.trim() || !(asas >= 0)) return alert(t("Isi nama dan gaji asas.", "Enter a name and basic salary."));
