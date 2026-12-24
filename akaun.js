@@ -15,7 +15,7 @@ async function terbitKunci(pwd, s) {
   return crypto.subtle.deriveKey({ name: "PBKDF2", salt: s, iterations: 310000, hash: "SHA-256" }, asas, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
 let pengguna = "", failAdmin = "", rahsia = "", akaunSync = {}; // rahsia = password, dalam memori sahaja
-const kunciAdmin = typeof ADMIN === "undefined" ? null : ADMIN;
+let kunciAdmin = typeof ADMIN === "undefined" ? null : ADMIN;
 async function capAdmin(nama, pwd, s) {
   const asas = await crypto.subtle.importKey("raw", new TextEncoder().encode(nama.toLowerCase() + "\n" + pwd), "PBKDF2", false, ["deriveBits"]);
   return b64(await crypto.subtle.deriveBits({ name: "PBKDF2", salt: s, iterations: 310000, hash: "SHA-256" }, asas, 256));
