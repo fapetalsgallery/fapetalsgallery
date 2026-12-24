@@ -2,7 +2,7 @@
 const UNIT = { pcs: ["pcs", 1], batang: ["batang", 1], m: ["panjang", 100], cm: ["panjang", 1], g: ["berat", 1], kg: ["berat", 1000], ml: ["isipadu", 1], L: ["isipadu", 1000], roll: ["roll", 1], helai: ["helai", 1], set: ["set", 1], botol: ["botol", 1] };
 const unitSerasi = u => Object.keys(UNIT).filter(k => UNIT[k][0] === UNIT[u][0]);
 const sen = n => "RM " + (n !== 0 && Math.abs(n) < 1 ? n.toFixed(3) : n.toFixed(2));
-const kosUnit = b => b.kuantiti > 0 ? b.harga / b.kuantiti : 0;
+const kosUnit = b => b.kuantiti > 0 ? (b.harga + (b.pos || 0)) / b.kuantiti : 0;
 const cariBahan = id => (kew.bahan || []).find(b => b.id === id);
 const cariKiraan = id => (kew.kiraan || []).find(k => k.id === id);
 let bahanEdit = null, edKira = null, cariBhn = "";
@@ -43,7 +43,8 @@ function borangBahan(b, ringkas) {
   const v = k => `value="${esc(b?.[k] ?? "")}"`;
   return `${medanForm("nama", t("Nama bahan", "Material name"), v("nama"))}
     ${ringkas ? "" : `<div class="dua">${medanForm("kategori", t("Kategori", "Category"), v("kategori"))}${medanForm("pembekal", t("Pembekal (pilihan)", "Supplier (optional)"), v("pembekal"))}</div>`}
-    ${medanForm("harga", t("Harga belian (RM)", "Purchase price (RM)"), `inputmode="decimal" ${v("harga")}`)}
+    ${medanForm("harga", t("Harga dari supplier, jumlah (RM)", "Supplier price, total (RM)"), `inputmode="decimal" ${v("harga")}`)}
+    ${medanForm("pos", t("Postage (RM, pilihan)", "Postage (RM, optional)"), `inputmode="decimal" ${v("pos")}`)}
     <div class="dua">${medanForm("kuantiti", t("Kuantiti dibeli", "Purchase quantity"), `inputmode="decimal" ${v("kuantiti")}`)}<label>Unit<select name="unit">${pilihanUnit(b?.unit || "pcs")}</select></label></div>
     ${ringkas ? "" : `<div class="dua">${medanForm("stok", t("Stok semasa (pilihan)", "Current stock (optional)"), `inputmode="decimal" ${v("stok")}`)}${medanForm("min", t("Stok minimum (pilihan)", "Minimum stock (optional)"), `inputmode="decimal" ${v("min")}`)}</div>
     <label>${t("Nota", "Notes")}<textarea name="nota">${esc(b?.nota || "")}</textarea></label>`}`;
@@ -55,7 +56,9 @@ function bacaBahan(f) {
   if (!v("nama") || !v("harga") || !(harga >= 0) || !(kuantiti > 0)) { alert(t("Isi nama, harga dan kuantiti (lebih daripada 0).", "Enter name, price and a quantity above 0.")); return null; }
   const stok = pilihan("stok"), min = pilihan("min");
   if ([stok, min].some(n => n !== "" && !(n >= 0))) { alert(t("Stok mesti nombor.", "Stock must be a number.")); return null; }
-  return { nama: v("nama"), kategori: v("kategori"), pembekal: v("pembekal"), harga, kuantiti, unit: v("unit"), stok, min, nota: v("nota") };
+  const pos = v("pos") === "" ? 0 : nombor(v("pos"));
+  if (!(pos >= 0)) { alert(t("Postage mesti nombor.", "Postage must be a number.")); return null; }
+  return { pos, nama: v("nama"), kategori: v("kategori"), pembekal: v("pembekal"), harga, kuantiti, unit: v("unit"), stok, min, nota: v("nota") };
 }
 const stokRendah = b => b.min !== "" && b.stok !== "" && b.stok <= b.min;
 function lukisBahan() {
@@ -64,7 +67,7 @@ function lukisBahan() {
     .filter(b => !q || `${b.nama} ${b.kategori} ${b.pembekal}`.toLowerCase().includes(q))
     .map(b => `<div class="kad"><b>${esc(b.nama)}</b> ${stokRendah(b) ? `<span class="label ralat">${t("Hampir habis", "Low")}</span>` : ""}<br>
       <small>${[b.kategori, b.pembekal].filter(Boolean).map(esc).join(" · ")}</small>
-      <p>${rm(b.harga)} / ${b.kuantiti} ${b.unit} = <b>${sen(kosUnit(b))}</b> / ${b.unit}${b.stok !== "" ? `<br>${t("Stok", "Stock")}: ${b.stok} ${b.unit}` : ""}</p>
+      <p>(${rm(b.harga)} + postage ${rm(b.pos || 0)}) / ${b.kuantiti} ${b.unit} = <b>${sen(kosUnit(b))}</b> / ${b.unit}${b.stok !== "" ? `<br>${t("Stok", "Stock")}: ${b.stok} ${b.unit}` : ""}</p>
       <button type="button" class="ikon" data-m="editbahan" data-id="${b.id}">✏️ Edit</button> <button type="button" class="ikon" data-m="padambahan" data-id="${b.id}">🗑️</button></div>`).join("") || `<p>${t("Tiada bahan.", "No materials.")}</p>`;
 }
 function halamanBahan() {
@@ -195,4 +198,14 @@ document.addEventListener("submit", e => {
   kew.bahan = [...(kew.bahan || []).filter(b => b.id !== rekod.id), rekod];
   if (f.id === "bahanPantas" && edKira) edKira.baris.push({ t: "bahan", id: rekod.id, qty: 1, unit: rekod.unit });
   bahanEdit = null; simpanPeti(); semulaKos();
+});
+
+// Paparan terus kos seunit semasa admin menaip
+document.addEventListener("input", e => {
+  const f = e.target.form;
+  if (!f || !["bahanForm", "bahanPantas"].includes(f.id)) return;
+  let el = f.querySelector(".kosSeunit");
+  if (!el) { el = document.createElement("p"); el.className = "jumlah kosSeunit"; f.elements.kuantiti.closest(".dua").after(el); }
+  const h = nombor(f.elements.harga.value), p = nombor(f.elements.pos.value || 0), q = nombor(f.elements.kuantiti.value);
+  el.textContent = h >= 0 && p >= 0 && q > 0 ? `${t("Kos seunit", "Cost per item")}: (${rm(h)} + ${rm(p)}) / ${q} = ${sen((h + p) / q)}` : "";
 });
