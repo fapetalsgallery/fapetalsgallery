@@ -13,7 +13,7 @@ function readyStock() {
   return `<h1>Ready Stock</h1><p>${t("Bouquet yang sudah siap. Stok disahkan oleh kedai melalui WhatsApp.", "Bouquets already made. The shop confirms stock on WhatsApp.")}</p>${senaraiStok(stokAsal)}`;
 }
 function preorder() {
-  return `<h1>Pre-order</h1><p>${t("Dibuat selepas anda menempah. Pilih kategori.", "Made after you book. Choose a category.")}</p>
+  return `<h1>Pre-order</h1><p>${t("Dibuat selepas anda menempah. Pilih kategori.", "Made after you book. Choose a category.")}</p>${kadKategori()}
     <div class="pilihan">${senaraiKategori().map(k => `<a class="ikon" href="#/c/${encodeURIComponent(k)}">${esc(tx(k))}</a>`).join("")}</div>
     ${senaraiKategori().map(k => `<h2>${esc(tx(k))}</h2>${itemKat(k).length ? `<div class="grid">${itemKat(k).slice(0, 4).map(kad).join("")}</div>
       <p><a href="#/c/${encodeURIComponent(k)}">${t("Lihat semua", "View all")} →</a></p>` : kategoriKosong(k)}`).join("")}`;
