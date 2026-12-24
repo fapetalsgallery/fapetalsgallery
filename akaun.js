@@ -60,7 +60,7 @@ async function masuk(nama, pwd) {
   kunciAktif = kunci; garam = s; pengguna = isi.pengguna; kew = isi.kew; rahsia = pwd; akaunSync = isi.sync || {};
 }
 function kunci() {
-  kunciAktif = null; failAdmin = ""; kew = kewKosong(); barisJual = []; editId = null; cariPesanan = ""; pengguna = ""; rahsia = ""; akaunSync = {}; akses = null; statusSync = "";
+  kunciAktif = null; edKira = null; bahanEdit = null; failAdmin = ""; kew = kewKosong(); barisJual = []; editId = null; cariPesanan = ""; pengguna = ""; rahsia = ""; akaunSync = {}; akses = null; statusSync = "";
   clearTimeout(masaSync);
   clearTimeout(masaKunci);
   if (location.hash.startsWith("#admin")) papar();
@@ -99,7 +99,7 @@ function halamanMasuk() {
     </form>
     <label>${t("Pulihkan daripada fail backup", "Restore from a backup file")}<input type="file" id="pulihPeti" accept=".json,application/json"></label></div>`;
 }
-const barAdmin = () => `${failAdmin ? `<div class="sempit kad"><p class="ralat"><b>${t("Penting: admin belum dikunci.", "Important: admin is not locked yet.")}</b></p><p>${t("Muat turun admin.js dan upload ke GitHub. Selepas itu hanya ID dan password anda boleh log masuk di website.", "Download admin.js and upload it to GitHub. After that only your ID and password can log in on the website.")}</p><button type="button" class="btn penuh" data-muat-admin>${t("Muat turun", "Download")} admin.js</button></div>` : ""}<div class="sempit pilihan"><a class="ikon" href="#admin">${t("Kedai", "Shop")}</a><a class="ikon" href="#admin-order">${t("Pesanan", "Orders")}</a><a class="ikon" href="#admin-tempahan">${t("Tempahan", "Bookings")}</a><a class="ikon" href="#admin-stok">${t("Stok", "Stock")}</a><a class="ikon" href="#admin-gaji">${t("Gaji", "Payroll")}</a><a class="ikon" href="#admin-kewangan">${t("Kewangan", "Finance")}</a><a class="ikon" href="#admin-sync">Sync</a><button type="button" class="ikon" data-kunci-akaun>🔒 ${t("Log keluar", "Log out")}</button></div>${peringatanAdmin()}`;
+const barAdmin = () => `${failAdmin ? `<div class="sempit kad"><p class="ralat"><b>${t("Penting: admin belum dikunci.", "Important: admin is not locked yet.")}</b></p><p>${t("Muat turun admin.js dan upload ke GitHub. Selepas itu hanya ID dan password anda boleh log masuk di website.", "Download admin.js and upload it to GitHub. After that only your ID and password can log in on the website.")}</p><button type="button" class="btn penuh" data-muat-admin>${t("Muat turun", "Download")} admin.js</button></div>` : ""}<div class="sempit pilihan"><a class="ikon" href="#admin">${t("Kedai", "Shop")}</a><a class="ikon" href="#admin-order">${t("Pesanan", "Orders")}</a><a class="ikon" href="#admin-tempahan">${t("Tempahan", "Bookings")}</a><a class="ikon" href="#admin-bahan">${t("Bahan", "Materials")}</a><a class="ikon" href="#admin-kos">${t("Kalkulator", "Costing")}</a><a class="ikon" href="#admin-gaji">${t("Gaji", "Payroll")}</a><a class="ikon" href="#admin-kewangan">${t("Kewangan", "Finance")}</a><a class="ikon" href="#admin-sync">Sync</a><button type="button" class="ikon" data-kunci-akaun>🔒 ${t("Log keluar", "Log out")}</button></div>${peringatanAdmin()}`;
 
 document.addEventListener("click", e => {
   if (e.target.closest("[data-kunci-akaun]")) kunci();
@@ -115,10 +115,11 @@ document.addEventListener("submit", async e => {
   r.textContent = t("Sila tunggu...", "Please wait...");
   try {
     await logMasuk(nama, pwd, f.id === "daftar");
-    sentuh(); papar(); sync();
   } catch (x) {
     r.textContent = x.message === "lama" ? t("Data dalam telefon ini menggunakan password lama. Pulihkan backup yang sepadan.", "Data on this phone uses an old password. Restore a matching backup.") : t("Nama pengguna atau password salah.", "Wrong username or password.");
+    return;
   }
+  if (dibuka()) { sentuh(); papar(); sync(); }
 });
 document.addEventListener("change", e => {
   if (e.target.id !== "pulihPeti" || !e.target.files[0]) return;
