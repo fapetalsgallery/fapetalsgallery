@@ -45,7 +45,7 @@ const senaraiTroli = () => Object.keys(troli).map(k => { const p = cariItem(k); 
 const jumlahProduk = () => senaraiTroli().reduce((s, p) => s + p.harga * p.qty, 0);
 
 function gambar(p) {
-  if (p.gambar) return `<img class="gambar" src="${esc(p.gambar)}" alt="${esc(tx(p.nama))}" loading="lazy">`;
+  if (srcGambar(p.gambar)) return `<img class="gambar" src="${esc(srcGambar(p.gambar))}" alt="${esc(tx(p.nama))}" loading="lazy">`;
   if (p.img < 0) return '<div class="gambar">🌸</div>';
   const { lajur, baris } = TETAPAN.atlas;
   const x = (p.img % lajur) / (lajur - 1) * 100;
@@ -83,12 +83,13 @@ function utama() {
   return `
     ${teks("pengumuman") ? `<p class="nota pengumuman">📣 ${esc(teks("pengumuman"))}</p>` : ""}
     <section class="hero">
-      ${u.banner ? `<img class="banner" src="${esc(u.banner)}" alt="">` : ""}
+      ${imej(u.banner)}
       <h1>${esc(teks("tajuk") || t("Bunga yang tidak pernah layu 🌸", "Flowers that never wilt 🌸"))}</h1>
       <p>${esc(teks("teks") || t("Bouquet buatan tangan dengan penghantaran pos ke Semenanjung Malaysia.", "Handmade bouquets, posted across Peninsular Malaysia."))}</p>
       <a class="btn" href="#/c/${encodeURIComponent(kategori(TETAPAN.produk)[0])}">${t("Lihat bouquet", "Shop bouquets")}</a>
       <a class="btn putih" href="#/custom">${t("Custom bouquet", "Custom bouquet")}</a>
     </section>
+    ${blokUtama()}
     <h2>Ready Stock</h2>
     ${senaraiStok(stokAsal.filter(p => p.stok > 0).slice(0, 4))}
     <p><a href="#/ready">${t("Lihat semua", "View all")} →</a></p>
@@ -124,7 +125,7 @@ function butiran(kod) {
   if (!p) return `<p>${t("Item tidak dijumpai.", "Item not found.")}</p>`;
   const tanya = `${t("Hai FA Petals Gallery! Saya ingin order:", "Hi FA Petals Gallery! I would like to order:")}\n[${p.kod}] ${tx(p.nama)}\n${rm(p.harga)} x ${kuantiti} = ${rm(p.harga * kuantiti)}`;
   return `<div class="butiran">
-    <div class="kad">${gambar(p)}</div>
+    <div class="kad">${galeri(p)}</div>
     <div>
       <small>FA Petals Gallery · ${esc(tx(p.kat))}</small>
       <h1>${esc(tx(p.nama))}</h1>
@@ -319,6 +320,7 @@ function lukisItemAdmin() {
       ${medan("produk", i, "harga", t("Harga (RM)", "Price (RM)"), p.harga)}
       ${medan("produk", i, "info", t("Penerangan", "Description"), p.info)}
       ${gambar(p)}
+      ${galeriAdmin(p, i)}
       <label>${t("Upload gambar baharu", "Upload a new photo")}<input type="file" accept="image/*" data-foto="${i}"></label>
       ${p.gambar ? `<p><button class="ikon" type="button" data-buangfoto="${i}">${t("Buang gambar yang diupload", "Remove uploaded photo")}</button></p>` : ""}
       <label><input type="checkbox" data-jenis="produk" data-i="${i}" data-kunci="pos" ${p.pos ? "checked" : ""}>${t("Boleh dipos", "Can be posted")}</label>
@@ -362,12 +364,10 @@ function admin() {
     <form id="katBaru" class="kad">
       ${medanForm("kat", t("Nama kategori baharu", "New category name"))}
       <button class="btn penuh">+ ${t("Tambah kategori", "Add category")}</button>
-      <p>${senaraiKategori(d).map(k => {
-        const n = d.produk.filter(p => p.kat === k).length;
-        return `<span class="ikon">${esc(k)} (${n})${n ? "" : ` <button type="button" class="ikon" data-padamkat="${esc(k)}" aria-label="${t("Padam", "Delete")} ${esc(k)}">✕</button>`}</span>`;
-      }).join(" ")}</p>
       <button class="btn putih penuh" type="button" data-muat="data">${t("Muat turun", "Download")} data.js</button>
     </form>
+
+    ${editorKategori()}
 
     <h2>${t("Tambah item baharu", "Add a new item")}</h2>
     <form id="baharu" class="kad">
@@ -419,7 +419,7 @@ function papar() {
   try { h = decodeURIComponent(h); } catch {}
   const [, laman, ...baki] = h.split("/");
   const arg = baki.join("/");
-  $("#halaman").innerHTML = h.startsWith("#admin") ? (!dibuka() ? halamanMasuk() : barAdmin() + (h === "#admin-bahan" || h === "#admin-stok" ? halamanBahan() : h === "#admin-kos" ? halamanKira() : h === "#admin-kewangan" ? kewangan() : h === "#admin-order" ? halamanPesanan() : h === "#admin-sync" ? halamanSync() : h === "#admin-tempahan" ? halamanTempahan() : h === "#admin-gaji" ? halamanGaji() : admin())) :
+  $("#halaman").innerHTML = h.startsWith("#admin") ? (!dibuka() ? halamanMasuk() : barAdmin() + (h === "#admin-bahan" || h === "#admin-stok" ? halamanBahan() : h === "#admin-kos" ? halamanKira() : h === "#admin-media" ? halamanMedia() : h === "#admin-kewangan" ? kewangan() : h === "#admin-order" ? halamanPesanan() : h === "#admin-sync" ? halamanSync() : h === "#admin-tempahan" ? halamanTempahan() : h === "#admin-gaji" ? halamanGaji() : admin())) :
     laman === "c" ? katalog(arg) : laman === "p" ? butiran(arg) : laman === "search" ? carian() :
     laman === "custom" ? custom() : laman === "ready" ? readyStock() : laman === "preorder" ? preorder() : laman === "reviews" ? ulasanHalaman() : laman === "faq" ? teksHalaman("faq", "FAQ") : laman === "terms" ? teksHalaman("terma", t("Terma & Syarat", "Terms & Conditions")) : laman === "checkout" ? checkout() : laman === "order" ? pengesahan(arg) :
     laman === "track" ? jejak() : utama();
