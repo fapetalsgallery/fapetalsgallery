@@ -62,8 +62,8 @@ function editorUtama() {
   return `<h2>${t("Muka depan", "Homepage")}</h2><div class="kad">
     ${MEDAN_UTAMA.map(([k, label]) => `<label>${label}<input data-utama="${k}" value="${esc(u[k] || "")}"></label>`).join("")}
     <p><small>${t("Kosongkan untuk guna teks asal.", "Leave blank to use the default text.")}</small></p>
-    ${u.banner ? `<img class="banner" src="${esc(u.banner)}" alt="Banner"><button type="button" class="ikon" data-buangbanner>${t("Buang banner", "Remove banner")}</button>` : ""}
-    <label>${t("Gambar banner", "Banner image")}<input type="file" accept="image/*" id="banner"></label></div>`;
+    ${u.banner ? `${imej(u.banner)}<button type="button" class="ikon" data-buangbanner>${t("Buang banner", "Remove banner")}</button>` : ""}
+    <label>${t("Gambar banner", "Banner image")}<input type="file" accept="image/*" id="banner"></label>${pilihMedia("data-media-banner")}</div>${editorBlok()}`;
 }
 const ubahUtama = (k, v) => { draf.data.utama = { ...draf.data.utama, [k]: v }; return simpanDraf("fa_draf", draf); };
 document.addEventListener("click", e => {
@@ -73,6 +73,8 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("input", e => { if (dibuka() && e.target.dataset.utama) ubahUtama(e.target.dataset.utama, e.target.value); });
 document.addEventListener("change", e => {
-  if (!dibuka() || e.target.id !== "banner" || !e.target.files[0]) return;
+  if (!dibuka()) return;
+  if (e.target.dataset.mediaBanner !== undefined && e.target.value) { ubahUtama("banner", e.target.value); return semulaAdmin(); }
+  if (e.target.id !== "banner" || !e.target.files[0]) return;
   kecilkan(e.target.files[0], 1000).then(url => { ubahUtama("banner", url); semulaAdmin(); }, tidakBoleh);
 });
