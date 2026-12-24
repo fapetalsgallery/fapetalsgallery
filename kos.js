@@ -154,7 +154,7 @@ document.addEventListener("click", e => {
     const rekod = { ...edKira, id: edKira.id || idBaru(), nama: edKira.nama.trim(), u: Date.now() };
     kew.kiraan = [...(kew.kiraan || []).filter(k => k.id !== rekod.id), rekod];
     const p = [...TETAPAN.produk, ...drafStok.data].find(p => p.kod.toLowerCase() === rekod.kodProduk.toLowerCase());
-    if (p && confirm(t(`Guna kos ini sebagai harga kos ${p.kod} dalam Kewangan?`, `Use this as the cost price of ${p.kod} in Finance?`))) {
+    if (p) {
       kew.kos[p.kod] = +jumlahKira(rekod, new Set([rekod.id])).kos.toFixed(2);
       kew.kosU = { ...kew.kosU, [p.kod]: Date.now() };
     }

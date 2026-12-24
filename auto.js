@@ -2,7 +2,8 @@
 (() => {
   document.head.insertAdjacentHTML("beforeend", `<style>[data-muat],[data-l="muatstok"],[data-l="muatkandungan"]{display:none!important}
   .pilihan [data-kunci-akaun]{order:99}
-  #statusAuto{position:fixed;left:12px;right:12px;bottom:12px;z-index:99;padding:10px;border-radius:12px;background:#2b2226;color:#fff;text-align:center}</style>`);
+  #butangSimpan{position:fixed;right:12px;bottom:12px;z-index:98}
+  #statusAuto{position:fixed;left:12px;right:12px;bottom:72px;z-index:99;padding:10px;border-radius:12px;background:#2b2226;color:#fff;text-align:center}</style>`);
   const kotak = document.body.appendChild(Object.assign(document.createElement("div"), { id: "statusAuto", hidden: true }));
   kotak.setAttribute("role", "status");
   let masaSorok;
@@ -14,12 +15,12 @@
   const sudah = Object.fromEntries(Object.entries({ data: TETAPAN, stok: stokAsal, kandungan: kandunganAsal, jadual: jadualAsal, jejak: statusTracking }).map(([k, v]) => [k, JSON.stringify(v)]));
   let sebelum = "", sibuk = false, tunggu = 0, belum = false;
 
-  async function semak() {
+  async function semak(paksa) {
     if (sibuk || !dibuka()) return;
     const ubah = Object.entries(bahagianLaman()).map(([k, v]) => [k, JSON.stringify(v)]).filter(([k, v]) => v !== sudah[k]);
     belum = ubah.length > 0;
     const kini = JSON.stringify(ubah);
-    if (kini !== sebelum) { sebelum = kini; tunggu = 0; return; } // tunggu admin berhenti menaip
+    if (!paksa && kini !== sebelum) { sebelum = kini; tunggu = 0; return; } // tunggu admin berhenti menaip
     if (!belum || Date.now() < tunggu) return;
     sibuk = true;
     try {
@@ -42,5 +43,14 @@
     } finally { sibuk = false; }
   }
   setInterval(semak, 1500);
+  // Butang Save pada semua halaman admin
+  const butang = document.body.appendChild(Object.assign(document.createElement("button"), { type: "button", id: "butangSimpan", className: "btn", textContent: "💾 Save" }));
+  const tunjuk = () => { butang.hidden = !(location.hash.startsWith("#admin") && dibuka()); };
+  setInterval(tunjuk, 500); tunjuk();
+  butang.addEventListener("click", async () => {
+    document.activeElement?.blur(); tunggu = 0;
+    await semak(true); await sync();
+    if (!belum) papanStatus(syncCfg && akaunSync.refresh ? `✓ ${t("Disimpan", "Saved")}. ${statusSync}` : t("Disimpan pada peranti ini. Sambungkan Sync.", "Saved on this device. Connect Sync."));
+  });
   addEventListener("beforeunload", e => { if (belum) e.preventDefault(); });
 })();
