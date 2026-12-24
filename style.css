@@ -114,3 +114,7 @@ summary ~ .gambar, details .gambar { max-width: 180px; }
 .stat b { font-size: 18px; }
 .kad, .kad summary, .jumlah span { overflow-wrap: anywhere; min-width: 0; }
 .dua > * { min-width: 0; } .dua input, .dua select { width: 100%; min-width: 0; max-width: 100%; }
+.galeri { display: flex; gap: 8px; overflow-x: auto; margin-top: 8px; }
+.galeri > * { flex: 0 0 72px; padding: 0; border: 0; background: none; cursor: pointer; }
+.galeri .gambar { width: 72px; }
+.gambar.kecil { max-width: 140px; }
