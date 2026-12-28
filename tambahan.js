@@ -256,3 +256,81 @@
   let menunggu;
   function obs() { if (menunggu) return; menunggu = setTimeout(() => { susunDropdown(); setTimeout(() => { menunggu = null; }, 100); }, 0); }
 })();
+
+// Edit pesanan terus dalam dropdown, dengan butang Save pada setiap satu
+(() => {
+  const idKad = k => k.querySelector('[data-o="padam"]')?.dataset.id || k.querySelector(".editOrder")?.dataset.id;
+  const asal = lukisSenarai;
+  lukisSenarai = function () {
+    // Borang yang belum disimpan dikekalkan walaupun senarai dilukis semula
+    const terbuka = [...document.querySelectorAll("#senaraiOrder details")].filter(k => k.querySelector(".editOrder"));
+    asal();
+    const baharu = [...document.querySelectorAll("#senaraiOrder details")];
+    terbuka.forEach(k => baharu.find(b => idKad(b) === idKad(k))?.replaceWith(k));
+  };
+  const medan = (n, label, v, extra = "") => `<label>${label}<input name="${n}" value="${esc(v ?? "")}" ${extra}></label>`;
+  const baris = (i, n) => `<div class="barisEdit" data-n="${n}"><p><b>[${esc(i.kod)}] ${esc(i.nama)}</b></p><div class="dua">${medan("qty", t("Kuantiti", "Quantity"), i.qty, 'inputmode="numeric"')}${medan("harga", t("Harga seunit", "Unit price"), i.harga, 'inputmode="decimal"')}</div><button type="button" class="ikon" data-eo="buang">✕ ${t("Buang item", "Remove item")}</button></div>`;
+
+  function borang(j) {
+    const f = document.createElement("form");
+    f.className = "editOrder"; f.noValidate = true; f.dataset.id = j.id;
+    f.item = j.item.map(i => ({ ...i }));
+    f.innerHTML = `${medan("nama", t("Nama customer", "Customer name"), j.nama)}${medan("tel", t("No. telefon", "Phone number"), j.tel, 'type="tel"')}
+      <label>${t("Alamat", "Address")}<textarea name="alamat">${esc(j.alamat || "")}</textarea></label>
+      <div class="dua">${medan("tarikh", t("Tarikh order", "Order date"), j.tarikh, 'type="date"')}${medan("perlu", t("Tarikh diperlukan", "Date needed"), j.perlu, 'type="date"')}</div>
+      ${medan("no", t("No. pesanan", "Order no."), j.no)}
+      <div class="itemEdit">${f.item.map(baris).join("")}</div>
+      <label>${t("Tambah item (kod atau nama), kemudian tekan Enter atau klik di luar", "Add item (code or name), then press Enter or click outside")}<input data-eo="tambah" list="senaraiKod"></label>
+      <div class="dua">${medan("diskaun", t("Diskaun (RM)", "Discount (RM)"), j.diskaun, 'inputmode="decimal"')}${medan("pos", t("Caj pos (RM)", "Shipping (RM)"), j.pos, 'inputmode="decimal"')}</div>
+      <label>Status<select name="status">${STATUS_O.map(s => `<option value="${s[0]}" ${s[0] === (j.status || "selesai") ? "selected" : ""}>${t(s[1], s[2])}</option>`).join("")}</select></label>
+      ${medan("deposit", t("Deposit diterima (RM)", "Deposit received (RM)"), j.deposit, 'inputmode="decimal"')}
+      <label><input type="checkbox" name="bayar" ${j.bayar !== false ? "checked" : ""}>${t("Bayaran PENUH sudah diterima", "FULL payment received")}</label>
+      <label>${t("Nota", "Notes")}<textarea name="nota">${esc(j.nota || "")}</textarea></label>
+      <button class="btn penuh">💾 Save</button><button type="button" class="btn putih penuh" data-eo="batal">${t("Batal", "Cancel")}</button>`;
+    return f;
+  }
+  // Tangkap butang Edit sebelum kod lama membawa admin ke borang atas
+  document.addEventListener("click", e => {
+    const b = e.target.closest('#senaraiOrder [data-o="edit"]');
+    if (!b || !dibuka()) return;
+    e.stopPropagation();
+    const kad = b.closest("details"), j = kew.jualan.find(x => x.id === b.dataset.id);
+    if (!j || kad.querySelector(".editOrder")) return;
+    [...kad.children].forEach(c => { if (c.tagName !== "SUMMARY") c.hidden = true; });
+    kad.append(borang(j));
+  }, true);
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-eo]"), f = b?.closest(".editOrder");
+    if (!f) return;
+    if (b.dataset.eo === "batal") { f.remove(); return lukisSenarai(); }
+    if (b.dataset.eo === "buang") { const d = b.closest(".barisEdit"); f.item[d.dataset.n] = null; d.remove(); }
+  });
+  document.addEventListener("change", e => {
+    const el = e.target, f = el.closest(".editOrder");
+    if (!f || el.dataset.eo !== "tambah" || !el.value.trim()) return;
+    const kod = el.value.trim(), p = [...drafStok.data, ...TETAPAN.produk].find(p => p.kod.toLowerCase() === kod.toLowerCase());
+    const i = barisItem(p ? p.kod : kod, 1, p ? p.harga : 0, null);
+    f.item.push(i); f.querySelector(".itemEdit").insertAdjacentHTML("beforeend", baris(i, f.item.length - 1)); el.value = "";
+  });
+  document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.dataset?.eo === "tambah") { e.preventDefault(); e.target.blur(); } });
+  document.addEventListener("submit", e => {
+    const f = e.target;
+    if (!f.classList.contains("editOrder")) return;
+    e.preventDefault();
+    const lama = kew.jualan.find(x => x.id === f.dataset.id);
+    if (!dibuka() || !lama) return;
+    const v = n => f.elements.namedItem(n).value.trim(), no0 = n => v(n) === "" ? 0 : nombor(v(n));
+    const item = [...f.querySelectorAll(".barisEdit")].map(d => ({ ...f.item[d.dataset.n], qty: Number(d.querySelector('[name="qty"]').value), harga: nombor(d.querySelector('[name="harga"]').value || "x") }));
+    const pos = no0("pos"), diskaun = no0("diskaun"), deposit = no0("deposit"), no = v("no").toUpperCase();
+    if (!v("nama") || !v("tarikh") || !item.length) return alert(t("Isi nama, tarikh order dan sekurang-kurangnya satu item.", "Enter a name, order date and at least one item."));
+    if (!item.every(i => Number.isInteger(i.qty) && i.qty > 0 && i.harga >= 0) || !(pos >= 0) || !(deposit >= 0) || !(diskaun >= 0 && diskaun <= item.reduce((s, i) => s + i.qty * i.harga, 0))) return alert(t("Semak kuantiti, harga, diskaun, pos dan deposit.", "Check quantity, price, discount, shipping and deposit."));
+    if (no && kew.jualan.some(j => j.no === no && j.id !== lama.id) && !confirm(t("No. pesanan ini sudah direkod. Simpan juga?", "This order number is already recorded. Save anyway?"))) return;
+    const rekod = { ...lama, nama: v("nama"), tel: v("tel"), alamat: v("alamat"), tarikh: v("tarikh"), perlu: v("perlu"), no, pos, diskaun, deposit, status: v("status"), bayar: f.elements.namedItem("bayar").checked, nota: v("nota"), item, u: Date.now() };
+    kew.jualan = kew.jualan.map(j => j.id === rekod.id ? rekod : j);
+    kewBulan = rekod.tarikh.slice(0, 7); simpanPeti();
+    f.remove(); const y = scrollY; lukisSenarai(); scrollTo(0, y);
+    const kad = [...document.querySelectorAll("#senaraiOrder details")].find(k => idKad(k) === rekod.id);
+    if (kad) { kad.open = true; kad.scrollIntoView({ block: "nearest" }); }
+    alert(t("Pesanan disimpan.", "Order saved."));
+  });
+})();
