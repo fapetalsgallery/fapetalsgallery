@@ -403,3 +403,43 @@
     });
   };
 })();
+
+// Medan Event dan Wish card pada pesanan
+(() => {
+  const EVENT = ["Graduasi", "Hari Jadi", "Anniversary", "Perkahwinan", "Pertunangan", "Hari Ibu", "Hari Bapa", "Hari Guru", "Valentine"];
+  const tambahMedan = f => {
+    const nota = f.elements.namedItem("nota");
+    if (!nota || f.elements.namedItem("event")) return;
+    const j = kew.jualan.find(x => x.id === f.dataset.id) || {};
+    nota.closest("label").insertAdjacentHTML("beforebegin", `<label>Event<input name="event" list="senaraiEvent" value="${esc(j.event || "")}" placeholder="${t("contoh: Graduasi", "e.g. Graduation")}" autocomplete="off"></label>
+      <datalist id="senaraiEvent">${EVENT.map(x => `<option value="${x}">`).join("")}</datalist>
+      <label>Wish card (${t("ucapan", "message")})<textarea name="wishcard">${esc(j.wishcard || "")}</textarea></label>`);
+  };
+  const semua = () => { if (dibuka()) document.querySelectorAll("#kewJual, .editOrder").forEach(tambahMedan); };
+  setInterval(semua, 500);
+  document.addEventListener("click", () => setTimeout(semua, 0));
+
+  // Kod simpan sedia ada tidak tahu medan baharu: tambah pada rekod selepas disimpan
+  document.addEventListener("submit", e => {
+    const f = e.target;
+    if (f.id !== "kewJual" && !f.classList?.contains("editOrder")) return;
+    const event = f.elements.namedItem("event")?.value.trim() || "", wishcard = f.elements.namedItem("wishcard")?.value.trim() || "";
+    const sebelum = new Map(kew.jualan.map(j => [j.id, j.u]));
+    setTimeout(() => {
+      const j = kew.jualan.find(x => f.dataset.id ? x.id === f.dataset.id && x.u !== sebelum.get(x.id) : !sebelum.has(x.id));
+      if (!j) return; // simpanan gagal
+      Object.assign(j, { event, wishcard, u: Date.now() });
+      simpanPeti(); if ($("#senaraiOrder")) lukisSenarai();
+    }, 0);
+  }, true);
+
+  const asal = lukisSenarai;
+  lukisSenarai = function () {
+    asal();
+    document.querySelectorAll("#senaraiOrder details").forEach(k => {
+      const j = kew.jualan.find(x => x.id === k.querySelector('[data-o="padam"]')?.dataset.id);
+      k.querySelector(".infoEvent")?.remove();
+      if (j && (j.event || j.wishcard)) k.querySelector("summary").insertAdjacentHTML("afterend", `<p class="infoEvent">${j.event ? `Event: ${esc(j.event)}<br>` : ""}${j.wishcard ? `Wish card: ${esc(j.wishcard)}` : ""}</p>`);
+    });
+  };
+})();
