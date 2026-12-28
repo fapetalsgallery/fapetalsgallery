@@ -347,3 +347,59 @@
     alert(t("Pesanan disimpan.", "Order saved."));
   });
 })();
+
+// Kiraan jumlah terus, no. pesanan automatik dan no. pesanan dalam senarai
+(() => {
+  const angka = s => { const n = String(s ?? "").trim() === "" ? 0 : nombor(s); return n >= 0 ? n : 0; };
+  const noSeterusnya = () => "FAPG" + String(1 + Math.max(0, ...kew.jualan.map(j => +(/^FAPG(\d+)$/i.exec(j.no || "") || [0, 0])[1]))).padStart(5, "0");
+
+  function papanKira(f, item) {
+    const med = n => f.elements.namedItem(n);
+    const jumlahI = item.reduce((s, i) => s + i.qty * i.harga, 0), diskaun = angka(med("diskaun")?.value), pos = angka(med("pos")?.value);
+    const jumlah = Math.max(0, jumlahI - diskaun) + pos, deposit = angka(med("deposit")?.value), baki = med("bayar")?.checked ? 0 : Math.max(0, jumlah - deposit);
+    const baris = (a, b, kelas = "") => `<p class="jumlah ${kelas}"><span>${a}</span><span>${b}</span></p>`;
+    const html = item.map(i => baris(`${esc(i.nama)}: ${i.qty} x ${rm(i.harga)}`, rm(i.qty * i.harga))).join("")
+      + baris(t("Jumlah item", "Items total"), rm(jumlahI))
+      + (diskaun ? baris(t("Diskaun", "Discount"), "- " + rm(diskaun)) : "")
+      + (pos ? baris("Postage", rm(pos)) : "")
+      + baris(t("JUMLAH", "TOTAL"), rm(jumlah), "besar")
+      + baris(t("Baki perlu dibayar", "Balance due"), rm(baki));
+    let kotak = f.querySelector(".kiraOrder");
+    if (!kotak) {
+      kotak = Object.assign(document.createElement("div"), { className: "kiraOrder kad" });
+      f.querySelector("button.btn.penuh:not([type])").before(kotak);
+    }
+    if (kotak.dataset.html !== html) { kotak.innerHTML = html; kotak.dataset.html = html; }
+  }
+
+  function kemas() {
+    if (!dibuka()) return;
+    const f = $("#kewJual");
+    if (f) {
+      const item = [...barisJual], kod = f.elements.kod.value.trim();
+      if (kod) { // item yang sedang ditaip turut dikira, kerana ia disimpan bersama
+        const i = barisItem(kod, angka(f.elements.qty.value), f.elements.harga.value.trim() ? angka(f.elements.harga.value) : null, null);
+        item.push({ ...i, harga: i.harga || 0 });
+      }
+      papanKira(f, item);
+      const no = f.elements.no;
+      if (document.activeElement !== no && (no.dataset.auto === undefined || (no.value === no.dataset.auto && no.value !== noSeterusnya())))
+        if (!no.value || no.value === no.dataset.auto) no.value = no.dataset.auto = noSeterusnya();
+    }
+    document.querySelectorAll(".editOrder").forEach(e => papanKira(e, [...e.querySelectorAll(".barisEdit")].map(d => ({
+      nama: e.item[d.dataset.n].nama, qty: angka(d.querySelector('[name="qty"]').value), harga: angka(d.querySelector('[name="harga"]').value) }))));
+  }
+  setInterval(kemas, 500);
+  ["input", "change", "click"].forEach(x => document.addEventListener(x, () => setTimeout(kemas, 0)));
+
+  const asal = lukisSenarai;
+  lukisSenarai = function () {
+    asal();
+    document.querySelectorAll("#senaraiOrder details").forEach(k => {
+      const id = k.querySelector('[data-o="padam"]')?.dataset.id, j = kew.jualan.find(x => x.id === id), s = k.querySelector("summary");
+      if (!j || !s) return;
+      s.querySelector(".noOrder")?.remove();
+      if (j.no) s.insertAdjacentHTML("afterbegin", `<small class="noOrder"><b>${esc(j.no)}</b><br></small>`);
+    });
+  };
+})();
