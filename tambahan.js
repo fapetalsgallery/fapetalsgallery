@@ -113,7 +113,8 @@
     const semua = ["stok", "produk"].flatMap(s => senaraiDari(s).map((p, i) => ({ s, p, i }))).sort((a, b) => susun(a.p.kod, b.p.kod));
     const kad = ({ s, p, i }) => {
       const pautan = kiraProduk(p.kod);
-      return `<div class="kad produkAdmin" data-awalan="${awalan(p)}" data-cari="${esc(`${p.kod} ${p.nama} ${p.kat}`.toLowerCase())}"><b>${esc(p.kod)}</b> · ${s === "stok" ? "Ready stock" : "Pre-order"}${gambar(p)}
+      return `<div class="kad produkAdmin" data-awalan="${awalan(p)}" data-cari="${esc(`${p.kod} ${p.nama} ${p.kat}`.toLowerCase())}"><b>${esc(p.kod)}</b> · ${s === "stok" ? "Ready stock" : "Pre-order"}
+        <p><button type="button" class="${p.sorok ? "btn putih" : "btn"} penuh" data-nampak="${s}" data-i="${i}">${p.sorok ? `🚫 ${t("Tidak kelihatan kepada customer", "Not visible to customer")}` : `👁️ ${t("Kelihatan kepada customer", "Visible to customer")}`}</button></p>${gambar(p)}
         <label>${t("Costing (kos seunit)", "Costing (unit cost)")}<select data-kos="pautan" data-kod="${esc(p.kod)}"><option value="">${kew.kos[p.kod] === undefined ? t("Belum ada costing", "No costing yet") : `${t("Kos lama", "Old cost")}: ${rm(kew.kos[p.kod])}`}</option>${[...(kew.kiraan || [])].sort((a, b) => susun(a.nama, b.nama)).map(k => `<option value="${k.id}" ${k === pautan ? "selected" : ""}>${esc(k.nama)} · ${rm(jumlahKira(k, new Set([k.id])).kos)}</option>`).join("")}</select></label>
         ${pautan ? "" : `<p><a class="ikon" href="#admin-kos">+ ${t("Buat costing di Kalkulator", "Create it in the Calculator")}</a></p>`}
         ${pautan && jumlahKira(pautan, new Set([pautan.id])).hilang ? `<p class="ralat">⚠️ ${t("Costing ini ada bahan yang hilang. Edit dahulu.", "This costing has a missing material. Edit it first.")}</p>` : ""}
@@ -180,6 +181,8 @@
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-kod-pilih]");
     if (b) { kodPilih = b.dataset.kodPilih; cari = ""; return semulaAdmin(); }
+    const n = e.target.closest("[data-nampak]");
+    if (n && dibuka()) { const p = senaraiDari(n.dataset.nampak)[n.dataset.i]; p.sorok = !p.sorok; simpanSumber(n.dataset.nampak); return semulaAdmin(); }
     const w = e.target.closest('button[data-w="buang"]');
     if (!w || !dibuka()) return;
     const { s: src, i, j } = w.dataset, p = senaraiDari(src)[i];

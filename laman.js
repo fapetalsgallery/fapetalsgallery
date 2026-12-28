@@ -5,7 +5,7 @@ const drafStok = drafBaru("fa_drafstok", stokAsal);
 const drafKand = drafBaru("fa_drafkandungan", kandunganAsal);
 const bintang = n => "★".repeat(n) + "☆".repeat(5 - n);
 const kadStok = p => `<a class="produk" href="#/p/${encodeURIComponent(p.kod)}">${gambar(p)}<h3>${esc(p.nama)}</h3><p>${rm(p.harga)} <span class="label">${p.stok > 0 ? "Ready stock" : t("Habis", "Sold out")}</span></p></a>`;
-const senaraiStok = list => list.length ? `<div class="grid">${list.map(kadStok).join("")}</div>`
+const senaraiStok = list => (list = list.filter(nampak)).length ? `<div class="grid">${list.map(kadStok).join("")}</div>`
   : `<p class="kad">${t("Tiada ready stock buat masa ini. Sila lihat Pre-order.", "No ready stock right now. Please see Pre-order.")}</p>`;
 const kadUlasan = u => `<div class="kad"><div class="bintang" aria-label="${u.bintang}/5">${bintang(u.bintang)}</div>${u.teks ? `<p>${esc(u.teks)}</p>` : ""}${u.foto ? `<img class="foto-ulasan" src="${esc(u.foto)}" alt="${t("Gambar ulasan", "Review photo")}" loading="lazy">` : ""}<small>${esc(u.nama)}</small></div>`;
 
@@ -34,7 +34,7 @@ function teksHalaman(jenis, tajuk) {
 }
 
 /* ---------- Custom order (4 langkah) ---------- */
-const itemKat = k => TETAPAN.produk.filter(p => p.kat === k);
+const itemKat = k => TETAPAN.produk.filter(p => p.kat === k && nampak(p));
 const pilihKuantiti = (tajuk, list) => `<details class="kad"><summary><b>${tajuk}</b></summary><div class="grid">${list.map(p => `<label class="pilih-item">${gambar(p)}<span>${esc(tx(p.nama))}<br>${rm(p.harga)}</span><input name="q_${esc(p.kod)}" type="number" min="0" max="99" inputmode="numeric" placeholder="0"></label>`).join("")}</div></details>`;
 
 function custom() {

@@ -27,7 +27,7 @@ function lukisKos() {
 }
 
 const lukisBarisJual = () => {
-  $("#barisJual").innerHTML = barisJual.map((i, n) => `<p class="jumlah"><span>[${esc(i.kod)}] ${esc(i.nama)} x ${i.qty}</span><span>${rm(i.harga * i.qty)} <button type="button" class="ikon" data-k="buangbaris" data-n="${n}">✕</button></span></p>`).join("");
+  $("#barisJual").innerHTML = barisJual.map((i, n) => `<p class="jumlah"><span>[${esc(i.kod)}] ${esc(i.nama)} x ${i.qty}</span><span>RM <input data-hargabaris="${n}" inputmode="decimal" value="${i.harga}" aria-label="${t("Harga seunit", "Unit price")}" style="width:6em;display:inline-block"> <button type="button" class="ikon" data-k="buangbaris" data-n="${n}">✕</button></span></p>`).join("");
 };
 
 function kewangan() {
@@ -145,4 +145,12 @@ document.addEventListener("submit", e => {
     kew.belian.push({ id: idBaru(), tarikh: v.tarikh, jenis: v.jenis, nama: v.nama.trim(), qty, jumlah: qty * harga, u: Date.now() });
     kewBulan = v.tarikh.slice(0, 7); simpanKew(); semulaKew();
   }
+});
+
+document.addEventListener("change", e => {
+  const n = e.target.dataset?.hargabaris;
+  if (n === undefined) return;
+  const v = e.target.value.trim() === "" ? NaN : nombor(e.target.value);
+  if (v >= 0) barisJual[n].harga = v;
+  else { e.target.value = barisJual[n].harga; alert(t("Harga mesti nombor.", "Price must be a number.")); }
 });

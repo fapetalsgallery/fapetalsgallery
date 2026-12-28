@@ -34,7 +34,9 @@ const tx = s => bahasa === "en" ? (EN[s] || s.replace("Bear Graduasi", "Graduati
 /* ---------- Data dan troli ---------- */
 let troli = baca("fa_troli", {}); // { kod: kuantiti }
 let catatan = baca("fa_catatan", "");
-const cariItem = kod => TETAPAN.produk.find(p => p.kod === kod) || stokAsal.find(p => p.kod === kod);
+// Item "sorok" hanya untuk admin
+const nampak = p => !p.sorok || location.hash.startsWith("#admin");
+const cariItem = kod => [TETAPAN.produk.find(p => p.kod === kod) || stokAsal.find(p => p.kod === kod)].find(p => p && nampak(p));
 const had = p => p.habis ? 0 : p.stok === undefined ? 99 : p.stok;
 const kategori = data => [...new Set(data.map(p => p.kat))];
 // Kategori = kategori item + kategori tambahan (termasuk yang belum ada item).
@@ -79,7 +81,7 @@ let kuantiti = 1;
 function utama() {
   const contoh = ["M7", "L7", "XL3", "S24", "FV2", "M9", "HB1", "S18", "L12", "FP4"].map(cariItem).filter(Boolean);
   const u = TETAPAN.utama || {}, teks = k => u[`${k}_${bahasa}`] || u[`${k}_ms`];
-  const pilihan = TETAPAN.produk.filter(p => p.pilihan);
+  const pilihan = TETAPAN.produk.filter(p => p.pilihan && nampak(p));
   return `
     ${teks("pengumuman") ? `<p class="nota pengumuman">📣 ${esc(teks("pengumuman"))}</p>` : ""}
     <section class="hero">
@@ -91,7 +93,7 @@ function utama() {
     </section>
     ${blokUtama()}
     <h2>Ready Stock</h2>
-    ${senaraiStok(stokAsal.filter(p => p.stok > 0).slice(0, 4))}
+    ${senaraiStok(stokAsal.filter(p => p.stok > 0 && nampak(p)).slice(0, 4))}
     <p><a href="#/ready">${t("Lihat semua", "View all")} →</a></p>
     <h2>Pre-order</h2>
     <div class="grid">${(pilihan.length ? pilihan : contoh).map(kad).join("")}</div>
@@ -108,14 +110,14 @@ function utama() {
 
 const kategoriKosong = kat => `<div class="kad"><p>${t("Item akan ditambah tidak lama lagi.", "Items will be added soon.")}</p><a class="btn wa penuh" href="${esc(waUrl(t("Hai, saya ingin tanya tentang ", "Hi, I would like to ask about ") + tx(kat)))}">${t("Tanya di WhatsApp", "Ask on WhatsApp")}</a></div>`;
 function katalog(kat) {
-  const isi = TETAPAN.produk.filter(p => p.kat === kat);
+  const isi = TETAPAN.produk.filter(p => p.kat === kat && nampak(p));
   return `<p><a href="#/preorder">‹ Pre-order</a></p><h1>${esc(tx(kat))}</h1>${isi.length ? `<div class="grid">${isi.map(kad).join("")}</div>` : kategoriKosong(kat)}
     <p class="nota">${t("Untuk custom order, harga mengikut hasil siap.", "For custom orders, the price depends on the finished product.")}</p>`;
 }
 
 function hasilCarian(q) {
   const s = q.trim().toLowerCase();
-  const list = s ? [...stokAsal, ...TETAPAN.produk].filter(p => `${p.kod} ${p.nama} ${tx(p.nama)}`.toLowerCase().includes(s)) : [];
+  const list = s ? [...stokAsal, ...TETAPAN.produk].filter(nampak).filter(p => `${p.kod} ${p.nama} ${tx(p.nama)}`.toLowerCase().includes(s)) : [];
   return list.map(kad).join("") || (s ? `<p>${t("Tiada item dijumpai.", "No items found.")}</p>` : "");
 }
 const carian = () => `<h1>${t("Cari", "Search")}</h1><input id="cari" type="search" placeholder="${t("Nama atau kod, contoh: S12", "Name or code, e.g. S12")}"><p></p><div id="hasil" class="grid"></div>`;
