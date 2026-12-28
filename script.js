@@ -401,7 +401,7 @@ function muatTurun(nama, isi) {
   a.download = nama;
   a.click();
 }
-const semulaAdmin = () => { if (!dibuka()) return papar(); const y = scrollY; $("#halaman").innerHTML = barAdmin() + admin(); lukisItemAdmin(); lukisSemuaKalendar(); scrollTo(0, y); };
+const semulaAdmin = () => { const y = scrollY; if (!dibuka() || location.hash !== "#admin") { papar(); return scrollTo(0, y); } $("#halaman").innerHTML = barAdmin() + admin(); lukisItemAdmin(); lukisSemuaKalendar(); scrollTo(0, y); };
 
 /* ---------- Laluan ---------- */
 function lukisRangka() {

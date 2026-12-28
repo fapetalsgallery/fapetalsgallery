@@ -123,8 +123,31 @@
         <button type="button" class="ikon" data-pp="${s}" data-i="${i}">🗑️ ${t("Padam", "Delete")}</button></div>`;
     };
     pilihAwal();
-    return `<div class="sempit"><h1>Product</h1><p><a class="ikon" href="#admin">+ ${t("Tambah item (di Shop)", "Add item (in Shop)")}</a></p>${chipKod()}${semua.map(kad).join("")}</div>`;
+    return `<div class="sempit"><h1>Product</h1>${borangTambah()}${chipKod()}${semua.map(kad).join("")}</div>`;
   }
+  // Borang tambah item (dipindahkan dari Kedai)
+  let borangBuka = "";
+  function borangTambah() {
+    const sementara = document.createElement("div");
+    sementara.innerHTML = admin();
+    const butang = (id, label) => `<button type="button" class="btn ${borangBuka === id ? "" : "putih"}" data-borang="${id}">+ ${label}</button>`;
+    return `<div class="pilih2">${butang("baharu", "Pre-order")}${butang("stokBaru", "Ready stock")}</div>
+      <div class="borangProduk">${["baharu", "stokBaru"].map(id => { const f = sementara.querySelector("#" + id); f.hidden = borangBuka !== id; return f.outerHTML; }).join("")}</div>`;
+  }
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-borang]");
+    if (!b) return;
+    borangBuka = borangBuka === b.dataset.borang ? "" : b.dataset.borang;
+    document.querySelectorAll(".borangProduk form").forEach(f => { f.hidden = f.id !== borangBuka; });
+    document.querySelectorAll("[data-borang]").forEach(x => x.classList.toggle("putih", x.dataset.borang !== borangBuka));
+  });
+  // Selepas tambah, tunjukkan kumpulan kod item baharu itu
+  document.addEventListener("submit", e => {
+    if (e.target.id === "baharu") kodPilih = awalan({ kod: e.target.elements.kod.value.trim() });
+    if (e.target.id === "stokBaru") kodPilih = "RS";
+    if (["baharu", "stokBaru"].includes(e.target.id)) cari = "";
+  }, true);
+  document.head.insertAdjacentHTML("beforeend", `<style>#baharu,h2:has(+ #baharu),#stokBaru{display:none}.borangProduk #baharu:not([hidden]),.borangProduk #stokBaru:not([hidden]){display:block}</style>`);
   function halamanStok() {
     pilihAwal();
     return `<div class="sempit"><h1>${t("Stok", "Stock")}</h1>${chipKod()}${semuaBaris().map(({ s, p, i }) => `<div class="kad produkAdmin" data-awalan="${awalan(p)}" data-cari="${esc(`${p.kod} ${p.nama} ${p.kat}`.toLowerCase())}"><b>${esc(p.kod)}</b> · ${esc(p.nama)}${blokStok(s, p, i)}</div>`).join("")}</div>`;
