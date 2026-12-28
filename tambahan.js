@@ -91,7 +91,20 @@
   });
 
   // Halaman Product
-  let cari = "";
+  let cari = "", kodPilih = "";
+  const awalan = p => (String(p.kod).match(/^[A-Za-z]+/)?.[0] || "#").toUpperCase();
+  const semuaBaris = () => ["stok", "produk"].flatMap(s => senaraiDari(s).map((p, i) => ({ s, p, i }))).sort((a, b) => susun(a.p.kod, b.p.kod));
+  const medanStok = (s, p) => s === "stok" ? "stok" : "baki";
+  // Kuantiti stok dan warna
+  function blokStok(s, p, i) {
+    const w = p.warna || [], d = `data-s="${s}" data-i="${i}"`;
+    return `<label>${t("Kuantiti stok tinggal", "Stock left")}<input data-w="jumlah" ${d} inputmode="numeric" value="${p[medanStok(s)] ?? ""}" ${w.length ? "readonly" : ""}></label>
+      ${w.map((x, j) => `<div class="pilihan"><b>${esc(x.n)}</b><input data-w="qty" ${d} data-j="${j}" inputmode="numeric" value="${x.q}" aria-label="${esc(x.n)}"><button type="button" class="ikon" data-w="buang" ${d} data-j="${j}">✕</button></div>`).join("")}
+      <label>${t("Tambah warna", "Add colour")}<select data-w="tambah" ${d}><option value="">${t("Pilih warna", "Choose a colour")}</option>${["Merah", "Pink", "Baby Pink", "Putih", "Ungu", "Lilac", "Biru", "Baby Blue", "Kuning", "Oren", "Hijau", "Peach", "Cream", "Coklat", "Hitam", "Campur"].map(c => `<option>${c}</option>`).join("")}<option value="*">${t("Warna lain...", "Other colour...")}</option></select></label>`;
+  }
+  const chipKod = () => `<div class="pilihan">${["*", ...new Set(semuaBaris().map(x => awalan(x.p)))].map(a => `<button type="button" class="${kodPilih === a ? "btn" : "ikon"}" data-kod-pilih="${a}">${a === "*" ? t("Semua", "All") : a}</button>`).join("")}</div>
+    <input type="search" id="cariProduk" placeholder="${t("Cari kod atau nama", "Search code or name")}" value="${esc(cari)}">`;
+  const pilihAwal = () => { if (!kodPilih) kodPilih = semuaBaris()[0] ? awalan(semuaBaris()[0].p) : "*"; };
   const senaraiDari = s => s === "stok" ? drafStok.data : draf.data.produk;
   const simpanSumber = s => s === "stok" ? simpanDraf("fa_drafstok", drafStok) : simpanDraf("fa_draf", draf);
   function halamanProduk() {
@@ -100,36 +113,23 @@
     const semua = ["stok", "produk"].flatMap(s => senaraiDari(s).map((p, i) => ({ s, p, i }))).sort((a, b) => susun(a.p.kod, b.p.kod));
     const kad = ({ s, p, i }) => {
       const pautan = kiraProduk(p.kod);
-      return `<div class="kad produkAdmin" data-cari="${esc(`${p.kod} ${p.nama} ${p.kat}`.toLowerCase())}"><b>${esc(p.kod)}</b> · ${s === "stok" ? "Ready stock" : "Pre-order"}${gambar(p)}
-        <label>Costing<select data-kos="pautan" data-kod="${esc(p.kod)}"><option value="">${t("Tiada", "None")}</option>${[...(kew.kiraan || [])].sort((a, b) => susun(a.nama, b.nama)).map(k => `<option value="${k.id}" ${k === pautan ? "selected" : ""}>${esc(k.nama)}</option>`).join("")}</select></label>
-        <label>${t("Kos seunit (RM)", "Unit cost (RM)")}<input data-kos="nilai" data-kod="${esc(p.kod)}" inputmode="decimal" value="${kew.kos[p.kod] ?? ""}" ${pautan ? "readonly" : ""}></label>
+      return `<div class="kad produkAdmin" data-awalan="${awalan(p)}" data-cari="${esc(`${p.kod} ${p.nama} ${p.kat}`.toLowerCase())}"><b>${esc(p.kod)}</b> · ${s === "stok" ? "Ready stock" : "Pre-order"}${gambar(p)}
+        <label>${t("Costing (kos seunit)", "Costing (unit cost)")}<select data-kos="pautan" data-kod="${esc(p.kod)}"><option value="">${kew.kos[p.kod] === undefined ? t("Belum ada costing", "No costing yet") : `${t("Kos lama", "Old cost")}: ${rm(kew.kos[p.kod])}`}</option>${[...(kew.kiraan || [])].sort((a, b) => susun(a.nama, b.nama)).map(k => `<option value="${k.id}" ${k === pautan ? "selected" : ""}>${esc(k.nama)} · ${rm(jumlahKira(k, new Set([k.id])).kos)}</option>`).join("")}</select></label>
+        ${pautan ? "" : `<p><a class="ikon" href="#admin-kos">+ ${t("Buat costing di Kalkulator", "Create it in the Calculator")}</a></p>`}
         ${pautan && jumlahKira(pautan, new Set([pautan.id])).hilang ? `<p class="ralat">⚠️ ${t("Costing ini ada bahan yang hilang. Edit dahulu.", "This costing has a missing material. Edit it first.")}</p>` : ""}
-        ${medanP(s, i, "nama", t("Nama", "Name"), p.nama)}<div class="dua">${medanP(s, i, "harga", t("Harga (RM)", "Price (RM)"), p.harga, "decimal")}${s === "stok" ? medanP(s, i, "stok", t("Stok", "Stock"), p.stok, "numeric") : medanP(s, i, "kat", t("Kategori", "Category"), p.kat)}</div>
+        ${medanP(s, i, "nama", t("Nama", "Name"), p.nama)}<div class="dua">${medanP(s, i, "harga", t("Harga (RM)", "Price (RM)"), p.harga, "decimal")}${medanP(s, i, "kat", t("Kategori", "Category"), p.kat)}</div>${blokStok(s, p, i)}
         ${medanP(s, i, "info", t("Penerangan", "Description"), p.info)}
         <label>${t("Tukar gambar", "Change photo")}<input type="file" accept="image/*" data-pf="${s}" data-i="${i}"></label>
         <button type="button" class="ikon" data-pp="${s}" data-i="${i}">🗑️ ${t("Padam", "Delete")}</button></div>`;
     };
-    const kod = [...new Set(semua.map(x => awalan(x.p)))];
-    return `<div class="sempit"><h1>Product</h1><p><a class="ikon" href="#admin">+ ${t("Tambah item (di Shop)", "Add item (in Shop)")}</a></p>
-      <input type="search" id="cariProduk" placeholder="${t("Cari kod atau nama", "Search code or name")}" value="${esc(cari)}">
-      ${kod.map(a => { const l = semua.filter(x => awalan(x.p) === a); return `<details class="kumpulan" open><summary><b>Code ${esc(a)} (${l.length})</b></summary>${l.map(kad).join("")}</details>`; }).join("")}</div>`;
+    pilihAwal();
+    return `<div class="sempit"><h1>Product</h1><p><a class="ikon" href="#admin">+ ${t("Tambah item (di Shop)", "Add item (in Shop)")}</a></p>${chipKod()}${semua.map(kad).join("")}</div>`;
   }
-  document.addEventListener("change", e => {
-    const el = e.target, { kos, kod } = el.dataset;
-    if (!kos || !dibuka()) return;
-    if (kos === "pautan") {
-      (kew.kiraan || []).forEach(k => { if (sama(kodKira(k), kod) && k.id !== el.value) { k.kodProduk = "-"; k.u = Date.now(); } });
-      const k = cariKiraan(el.value);
-      if (k) { k.kodProduk = kod; k.u = Date.now(); }
-      simpanPeti(); kemasKos(); return semulaAdmin();
-    }
-    if (el.readOnly) return;
-    const v = el.value.trim(), n = nombor(v);
-    if (v && !(n >= 0)) { el.value = kew.kos[kod] ?? ""; return; }
-    if (v) kew.kos[kod] = n; else delete kew.kos[kod];
-    kew.kosU = { ...kew.kosU, [kod]: Date.now() }; simpanPeti();
-  });
-  const tapis = () => { document.querySelectorAll(".produkAdmin").forEach(el => { el.hidden = !el.dataset.cari.includes(cari); }); document.querySelectorAll(".kumpulan").forEach(g => { g.hidden = !g.querySelector(".produkAdmin:not([hidden])"); }); };
+  function halamanStok() {
+    pilihAwal();
+    return `<div class="sempit"><h1>${t("Stok", "Stock")}</h1>${chipKod()}${semuaBaris().map(({ s, p, i }) => `<div class="kad produkAdmin" data-awalan="${awalan(p)}" data-cari="${esc(`${p.kod} ${p.nama} ${p.kat}`.toLowerCase())}"><b>${esc(p.kod)}</b> · ${esc(p.nama)}${blokStok(s, p, i)}</div>`).join("")}</div>`;
+  }
+  const tapis = () => document.querySelectorAll(".produkAdmin").forEach(el => { el.hidden = cari ? !el.dataset.cari.includes(cari) : kodPilih !== "*" && el.dataset.awalan !== kodPilih; });
   document.addEventListener("input", e => { if (e.target.id === "cariProduk") { cari = e.target.value.toLowerCase(); tapis(); } });
   document.addEventListener("change", async e => {
     const el = e.target, { ps, pf, pk, i } = el.dataset;
@@ -152,6 +152,34 @@
     const s = b.dataset.pp, list = senaraiDari(s);
     if (!confirm(`${t("Padam item ini?", "Delete this item?")} ${list[b.dataset.i].nama}`)) return;
     list.splice(b.dataset.i, 1); simpanSumber(s); semulaAdmin();
+  });
+
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-kod-pilih]");
+    if (b) { kodPilih = b.dataset.kodPilih; cari = ""; return semulaAdmin(); }
+    const w = e.target.closest('button[data-w="buang"]');
+    if (!w || !dibuka()) return;
+    const { s: src, i, j } = w.dataset, p = senaraiDari(src)[i];
+    if (!confirm(`${t("Buang warna ini?", "Remove this colour?")} ${p.warna[j].n}`)) return;
+    p.warna.splice(j, 1); kira(src, p);
+  });
+  const kira = (s, p) => { if (p.warna?.length) p[medanStok(s)] = p.warna.reduce((a, x) => a + x.q, 0); simpanSumber(s); semulaAdmin(); };
+  document.addEventListener("change", e => {
+    const el = e.target, { w, s: src, i, j } = el.dataset;
+    if (!w || !dibuka()) return;
+    const p = senaraiDari(src)[i];
+    if (w === "tambah") {
+      const n = (el.value === "*" ? prompt(t("Nama warna", "Colour name")) || "" : el.value).trim();
+      el.value = "";
+      if (!n || (p.warna || []).some(x => x.n.toLowerCase() === n.toLowerCase())) return;
+      // Warna pertama mengambil kuantiti sedia ada
+      p.warna = [...(p.warna || []), { n, q: p.warna?.length ? 0 : p[medanStok(src)] || 0 }];
+    } else {
+      const q = Number(el.value.trim() || 0);
+      if (!(Number.isInteger(q) && q >= 0)) { alert(t("Kuantiti mesti nombor bulat.", "Quantity must be a whole number.")); return semulaAdmin(); }
+      if (w === "qty") p.warna[j].q = q; else p[medanStok(src)] = q;
+    }
+    kira(src, p);
   });
 
   // Susun dropdown ikut nombor: 1, 2, 3 ... 10
@@ -177,7 +205,28 @@
     paparAsal();
     if (!location.hash.startsWith("#admin") || !dibuka()) return;
     if (location.hash === "#admin-produk") $("#halaman").innerHTML = barAdmin() + halamanProduk();
+    if (location.hash === "#admin-stokproduk") $("#halaman").innerHTML = barAdmin() + halamanStok();
     $('#halaman .pilihan a[href="#admin-tempahan"]')?.insertAdjacentHTML("afterend", `<a class="ikon" href="#admin-produk">Product</a>`);
+    const h = location.hash;
+    const peringatan = $('#halaman .pilihan a[href="#admin-tempahan"]');
+    if (peringatan) peringatan.textContent = `🔔 ${t("Peringatan", "Reminders")}`;
+    document.querySelectorAll('.nota a[href="#admin-tempahan"]').forEach(a => { a.textContent = a.textContent.replace("tempahan", "pesanan").replace("booking(s)", "order(s)"); });
+    if (h === "#admin-tempahan") {
+      $("#halaman h1").textContent = t("Peringatan Pesanan", "Order Reminders");
+      $('#halaman a.btn[href="#admin-order"]')?.parentElement.remove();
+      $("#tetapanDok")?.previousElementSibling.remove();
+      $("#tetapanDok")?.remove();
+    }
+    if (h === "#admin-order") {
+      const bekas = document.createElement("div");
+      bekas.innerHTML = halamanTempahan();
+      const borang = bekas.querySelector("#tetapanDok");
+      $("#kewJual")?.closest(".sempit").append(borang.previousElementSibling, borang);
+    }
+    if (h === "#admin-bahan" || h === "#admin-stokproduk") {
+      $("#halaman h1").insertAdjacentHTML("beforebegin", `<div class="pilih2"><a class="btn ${h === "#admin-bahan" ? "" : "putih"}" href="#admin-bahan">${t("Bahan mentah", "Raw materials")}</a><a class="btn ${h === "#admin-bahan" ? "putih" : ""}" href="#admin-stokproduk">${t("Stok", "Stock")}</a></div>`);
+      if (h === "#admin-bahan") $("#halaman h1").textContent = t("Bahan Mentah", "Raw Materials");
+    }
     tapis();
   };
   new MutationObserver(() => { if (!location.hash.startsWith("#admin")) return; pilihKod(); obs(); }).observe($("#halaman"), { childList: true, subtree: true });
