@@ -133,7 +133,10 @@
     sementara.innerHTML = admin();
     const butang = (id, label) => `<button type="button" class="btn ${borangBuka === id ? "" : "putih"}" data-borang="${id}">+ ${label}</button>`;
     return `<div class="pilih2">${butang("baharu", "Pre-order")}${butang("stokBaru", "Ready stock")}</div>
-      <div class="borangProduk">${["baharu", "stokBaru"].map(id => { const f = sementara.querySelector("#" + id); f.hidden = borangBuka !== id; return f.outerHTML; }).join("")}</div>`;
+      <div class="borangProduk">${["baharu", "stokBaru"].map(id => { const f = sementara.querySelector("#" + id); f.hidden = borangBuka !== id;
+        if (id === "stokBaru") f.insertAdjacentHTML("afterbegin", `<label>${t("Kod item (pilihan)", "Item code (optional)")}<input name="kod" placeholder="A25"></label>`);
+        f.querySelector("button.btn.penuh").insertAdjacentHTML("beforebegin", `<input type="hidden" name="sorok" value=""><button type="button" class="btn penuh" data-baru-nampak>👁️ ${t("Kelihatan kepada customer", "Visible to customer")}</button><p><small>${t("Semua medan pilihan. Tanpa harga, item disembunyikan.", "All fields are optional. Without a price, the item is hidden.")}</small></p>`);
+        return f.outerHTML; }).join("")}</div>`;
   }
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-borang]");
@@ -142,10 +145,17 @@
     document.querySelectorAll(".borangProduk form").forEach(f => { f.hidden = f.id !== borangBuka; });
     document.querySelectorAll("[data-borang]").forEach(x => x.classList.toggle("putih", x.dataset.borang !== borangBuka));
   });
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-baru-nampak]");
+    if (!b) return;
+    const medan = b.form.elements.sorok;
+    medan.value = medan.value ? "" : "1";
+    b.classList.toggle("putih", !!medan.value);
+    b.textContent = medan.value ? `🚫 ${t("Tidak kelihatan kepada customer", "Not visible to customer")}` : `👁️ ${t("Kelihatan kepada customer", "Visible to customer")}`;
+  });
   // Selepas tambah, tunjukkan kumpulan kod item baharu itu
   document.addEventListener("submit", e => {
-    if (e.target.id === "baharu") kodPilih = awalan({ kod: e.target.elements.kod.value.trim() });
-    if (e.target.id === "stokBaru") kodPilih = "RS";
+    if (["baharu", "stokBaru"].includes(e.target.id)) { const kod = e.target.elements.kod.value.trim(); kodPilih = kod ? awalan({ kod }) : "*"; }
     if (["baharu", "stokBaru"].includes(e.target.id)) cari = "";
   }, true);
   document.head.insertAdjacentHTML("beforeend", `<style>#baharu,h2:has(+ #baharu),#stokBaru{display:none}.borangProduk #baharu:not([hidden]),.borangProduk #stokBaru:not([hidden]){display:block}</style>`);

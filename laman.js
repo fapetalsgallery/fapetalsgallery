@@ -163,11 +163,14 @@ document.addEventListener("submit", async e => {
     semulaAdmin();
     return alert(t("Ulasan ditambah ke draf. Muat turun kandungan.js dan upload ke GitHub.", "Review added to draft. Download kandungan.js and upload it to GitHub."));
   }
-  const harga = nombor(v.harga), stok = Number(v.stok);
-  if (!v.foto.size || !v.nama.trim() || !v.harga.trim() || !(harga >= 0) || !Number.isInteger(stok) || stok < 0) return alert(t("Pilih gambar dan isi nama, harga serta stok.", "Choose a photo and enter name, price and stock."));
-  let foto;
-  try { foto = await kecilkan(v.foto, 600); } catch { return tidakBoleh(); }
-  drafStok.data.unshift({ kod: "RS-" + Date.now().toString(36).slice(-5).toUpperCase(), nama: v.nama.trim(), kat: "Ready Stock", harga, stok, info: v.info.trim(), img: -1, gambar: foto, pos: !!v.pos });
+  const harga = v.harga.trim() ? nombor(v.harga) : 0, stok = v.stok.trim() ? Number(v.stok) : 0;
+  if (!(harga >= 0) || !Number.isInteger(stok) || stok < 0) return alert(t("Harga dan stok mesti nombor.", "Price and stock must be numbers."));
+  const kod = (v.kod || "").trim() || "RS-" + Date.now().toString(36).slice(-5).toUpperCase();
+  if ([...drafStok.data, ...draf.data.produk].some(p => p.kod.toLowerCase() === kod.toLowerCase())) return alert(t("Kod ini sudah digunakan.", "This code is already used."));
+  let foto = "";
+  if (v.foto.size) { try { foto = await kecilkan(v.foto, 600); } catch { return tidakBoleh(); } }
+  // Tanpa harga, item disembunyikan supaya customer tidak nampak RM 0.00
+  drafStok.data.unshift({ kod, nama: v.nama.trim() || kod, kat: "Ready Stock", harga, stok, info: v.info.trim(), img: -1, gambar: foto, pos: !!v.pos, sorok: !!v.sorok || !v.harga.trim() });
   if (!simpanDraf("fa_drafstok", drafStok)) return;
   semulaAdmin();
   alert(t("Ditambah ke draf. Muat turun stok.js dan upload ke GitHub.", "Added to draft. Download stok.js and upload it to GitHub."));

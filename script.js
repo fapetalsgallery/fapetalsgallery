@@ -523,14 +523,14 @@ document.addEventListener("submit", async e => {
     return alert(t("Kategori ditambah. Muat turun data.js dan upload ke GitHub supaya customer nampak.", "Category added. Download data.js and upload it to GitHub so customers can see it."));
   }
   if (f.id === "baharu") {
-    const kod = v.kod.trim(), harga = nombor(v.harga);
-    if (!kod || !v.nama.trim() || !v.kat.trim()) return alert(t("Isi kod, nama dan kategori.", "Enter code, name and category."));
-    if (kodDiguna(kod)) return alert(t("Kod ini sudah digunakan.", "This code is already used."));
-    if (!v.harga.trim() || !(harga >= 0)) return alert(t("Harga mesti nombor.", "Price must be a number."));
+    const kod = v.kod.trim() || "NEW-" + Date.now().toString(36).slice(-5).toUpperCase(), harga = v.harga.trim() ? nombor(v.harga) : 0;
+    if (kodDiguna(kod) || drafStok.data.some(p => p.kod.toLowerCase() === kod.toLowerCase())) return alert(t("Kod ini sudah digunakan.", "This code is already used."));
+    if (!(harga >= 0)) return alert(t("Harga mesti nombor.", "Price must be a number."));
+    const kat = v.kat.trim() || "Lain-lain";
     let foto = "";
     if (v.foto.size) { try { foto = await kecilkan(v.foto); } catch { return tidakBoleh(); } }
     if (kodDiguna(kod)) return;
-    draf.data.produk.push({ kod, nama: v.nama.trim(), kat: samaKat(v.kat.trim(), draf.data) || v.kat.trim(), harga, info: v.info.trim(), img: -1, gambar: foto, pos: !!v.pos });
+    draf.data.produk.push({ kod, nama: v.nama.trim() || kod, kat: samaKat(kat, draf.data) || kat, harga, info: v.info.trim(), img: -1, gambar: foto, pos: !!v.pos, sorok: !!v.sorok || !v.harga.trim() });
     if (!simpanDraf("fa_draf", draf)) return draf.data.produk.pop(); cariAdmin = kod; semulaAdmin();
     alert(t("Item ditambah ke draf.", "Item added to draft."));
   }
