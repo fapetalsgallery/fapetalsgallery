@@ -39,6 +39,21 @@
       ${data.map(d => `<small>${d.b}: ${rm(d.s)} / ${rm(d.k)}</small><br>`).join("")}</div>`;
   };
 
+  // Carian kod dalam kalkulator
+  let cariKos = "", bukaCari = false;
+  const padanKos = (kod, nama) => !cariKos || kod.startsWith(cariKos) || nama.includes(cariKos);
+  document.addEventListener("click", e => {
+    if (!e.target.closest("[data-carikos]")) return;
+    const el = $("#cariKos");
+    bukaCari = el.hidden; el.hidden = !bukaCari;
+    if (bukaCari) return el.focus();
+    el.value = ""; el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  document.addEventListener("input", e => {
+    if (e.target.id !== "cariKos") return;
+    cariKos = e.target.value.trim().toLowerCase();
+    document.querySelectorAll(".kadKira").forEach(k => { k.hidden = !padanKos(k.dataset.kod, k.dataset.cari); });
+  });
   // Kategori costing: admin tentukan sendiri
   let tapisKat = "*", urusKat = false;
   const katKos = () => kew.tetapan?.katKos || ["Flower", "Bouquet"];
@@ -51,12 +66,13 @@
     const editor = edKira ? editorKira().replace('<div id="jumlahKos">', `<label>${t("Kategori", "Category")}<select data-kk="edkat">${pilihanKat(edKira.kategori)}</select></label>
       <label><input type="checkbox" data-kk="komponen" ${edKira.jenis === "bunga" ? "checked" : ""}>${t("Boleh digunakan dalam costing lain (contoh: sekuntum bunga)", "Can be used inside other costings (e.g. a single flower)")}</label><div id="jumlahKos">`) : "";
     return `<div class="sempit"><h1>${t("Kalkulator Kos", "Costing Calculator")}</h1>
-      <div class="pilih2"><button type="button" class="btn putih" data-m="baru" data-jenis="bouquet">+ ${t("Costing baharu", "New costing")}</button><button type="button" class="btn putih" data-kk="urus">🏷️ Category</button></div>
+      <div class="pilih2" style="grid-template-columns:repeat(3,1fr)"><button type="button" class="btn putih" data-m="baru" data-jenis="bouquet">+ ${t("Costing baharu", "New costing")}</button><button type="button" class="btn putih" data-kk="urus">🏷️ Category</button><button type="button" class="btn putih" data-carikos>🔍 ${t("Cari kod", "Search")}</button></div>
+      <input type="search" id="cariKos" placeholder="${t("Taip kod atau nama, contoh: F1", "Type a code or name, e.g. F1")}" value="${esc(cariKos)}" ${bukaCari ? "" : "hidden"}>
       ${urusKat ? `<div class="kad">${katKos().map((x, i) => `<div class="pilihan"><input data-kk="nama" data-i="${i}" value="${esc(x)}"><button type="button" class="ikon" data-kk="buang" data-i="${i}">🗑️</button></div>`).join("")}
         <label>${t("Kategori baharu (tekan Enter atau klik di luar)", "New category (press Enter or click outside)")}<input data-kk="tambah"></label></div>` : ""}
       ${editor}
       <div class="pilihan">${chip("*", t("Semua", "All"))}${[...katKos()].sort(susun).map(x => chip(x, x)).join("")}${chip("", t("Tiada kategori", "No category"))}</div>
-      ${list.map(k => { const r = jumlahKira(k, new Set([k.id])); return `<div class="kad"><b>${kodKira(k) ? esc(kodKira(k)) + " · " : ""}${esc(k.nama)}</b>${r.hilang ? " ⚠️" : ""}<p>${t("Kos", "Cost")}: <b>${rm(r.kos)}</b> · ${t("Cadangan", "Suggested")}: ${rm(r.cadangan)}</p>
+      ${list.map(k => { const r = jumlahKira(k, new Set([k.id])); return `<div class="kad kadKira" data-kod="${esc(kodKira(k).toLowerCase())}" data-cari="${esc(k.nama.toLowerCase())}" ${padanKos(kodKira(k).toLowerCase(), k.nama.toLowerCase()) ? "" : "hidden"}><b>${kodKira(k) && !k.nama.toLowerCase().startsWith(kodKira(k).toLowerCase()) ? esc(kodKira(k)) + " · " : ""}${esc(k.nama)}</b>${r.hilang ? " ⚠️" : ""}<p>${t("Kos", "Cost")}: <b>${rm(r.kos)}</b> · ${t("Cadangan", "Suggested")}: ${rm(r.cadangan)}</p>
         <label>${t("Kategori", "Category")}<select data-kk="kad" data-id="${k.id}">${pilihanKat(k.kategori)}</select></label>
         <button type="button" class="ikon" data-m="editkira" data-id="${k.id}">✏️ Edit</button> <button type="button" class="ikon" data-m="salinkira" data-id="${k.id}">⧉</button> <button type="button" class="ikon" data-m="padamkira" data-id="${k.id}">🗑️</button></div>`; }).join("")}</div>`;
   };

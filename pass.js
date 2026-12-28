@@ -89,13 +89,24 @@
     if (!location.hash.startsWith("#admin")) return;
     if (pulih) { $("#halaman").innerHTML = `<div class="sempit">${borang("pulihPwd", t("Set password baharu", "Set a new password"), duaBaru(), "Save")}</div>`; return; }
     if (!dibuka()) {
+      if ($("#masuk")) {
+        $("#pulihPeti")?.closest("label").remove(); // dipindahkan ke Settings
+        $("#masuk .btn.penuh").insertAdjacentHTML("afterend", `<button type="button" data-lupa style="display:block;margin:10px auto 0;background:none;border:0;text-decoration:underline;font-size:13px;cursor:pointer;color:inherit">${t("Lupa password?", "Forgot password?")}</button>`);
+      }
       $("#halaman .sempit").insertAdjacentHTML("beforeend", borang("lupaPwd", t("Lupa password?", "Forgot password?"), `<label>${t("Emel akaun Sync", "Sync account email")}<input type="email" name="emel" required></label>`, t("Hantar pautan ke emel", "Email me a link")));
+      $("#lupaPwd").hidden = !!$("#masuk");
       return;
     }
-    if (location.hash === "#admin-tetapan") $("#halaman").innerHTML = barAdmin() + `<div class="sempit"><h1>Settings</h1>${borang("tukarPwd", t("Tukar password", "Change password"), medanPwd("lama", t("Password lama", "Old password"), "current-password") + duaBaru(), "Save")}</div>`;
+    if (location.hash === "#admin-tetapan") $("#halaman").innerHTML = barAdmin() + `<div class="sempit"><h1>Settings</h1>${borang("tukarPwd", t("Tukar password", "Change password"), medanPwd("lama", t("Password lama", "Old password"), "current-password") + duaBaru(), "Save")}<div class="kad"><h2>Backup</h2><label>${t("Pulihkan daripada fail backup", "Restore from a backup file")}<input type="file" id="pulihPeti" accept=".json,application/json"></label></div></div>`;
     $("#halaman .pilihan")?.insertAdjacentHTML("beforeend", `<a class="ikon" href="#admin-tetapan">⚙️ Settings</a>`);
   };
 
+  document.addEventListener("click", e => {
+    if (!e.target.closest("[data-lupa]")) return;
+    const f = $("#lupaPwd");
+    f.hidden = !f.hidden;
+    if (!f.hidden) f.elements.emel.focus();
+  });
   document.addEventListener("submit", async e => {
     const f = e.target;
     if (!["lupaPwd", "tukarPwd", "pulihPwd"].includes(f.id)) return;
