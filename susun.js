@@ -9,7 +9,7 @@
     #halaman .belah{max-width:none!important;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 20px;align-items:start}
     .belah>h1,.belah>.pilih2:first-child{grid-column:1/-1}
     .lajur{min-width:0}
-    #halaman details.butiran[open]::details-content{position:fixed;z-index:110;top:14px;right:14px;bottom:80px;width:calc((100vw - 270px)/2);overflow:auto;background:#fff;border:2px solid #e9bfce;border-radius:16px;padding:16px;box-shadow:0 8px 30px rgba(43,34,38,.18)}
+    #halaman details.butiran[open]::details-content{position:fixed;z-index:110;top:max(14px,var(--atas,0px));right:14px;bottom:80px;width:calc((100vw - 270px)/2);overflow:auto;background:#fff;border:2px solid #e9bfce;border-radius:16px;padding:16px;box-shadow:0 8px 30px rgba(43,34,38,.18)}
     #halaman .separuh:not(.belah):not(.lajur){margin-left:0!important;max-width:calc((100vw - 310px)/2)!important}
     details.butiran[open]{border-color:#b8437c;background:#fbe4ea}
   }
@@ -24,6 +24,9 @@
     if (tab) sessionStorage.setItem("fa_tab", tab.dataset.tab);
   }, true);
   addEventListener("hashchange", () => { if (location.hash !== "#admin-order") sessionStorage.removeItem("fa_tab"); });
+  // Popup tidak melebihi header website
+  const atas = () => document.documentElement.style.setProperty("--atas", Math.max(0, document.querySelector("header")?.getBoundingClientRect().bottom || 0) + 8 + "px");
+  addEventListener("scroll", atas, { passive: true }); addEventListener("resize", atas); document.addEventListener("toggle", atas, true);
   // Hanya satu butiran dibuka pada satu masa
   document.addEventListener("toggle", e => {
     const d = e.target;
