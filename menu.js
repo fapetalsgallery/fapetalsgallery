@@ -21,6 +21,12 @@
   #menuTepi{background:#fdf6ec!important}
   .kadRingkas{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}.kadRingkas .kad{margin:0}.kadRingkas b{display:block;font-size:22px}
   .logMasukKad{background:#fbe4ea;border-radius:18px 18px 0 0;text-align:center;padding:22px}.logMasukKad img{width:130px;height:130px;object-fit:contain;border-radius:50%;background:#fff}
+  /* Tepi renda beralun antara ruang pink dan borang putih */
+  .logMasukKad{position:relative;margin-bottom:0!important}
+  .logMasukKad::after{content:"";position:absolute;left:0;right:0;top:calc(100% - 1px);height:22px;z-index:1;pointer-events:none;
+    background:radial-gradient(circle at 50% 5px,#fff 2.5px,transparent 3.5px),radial-gradient(circle at 25% 11px,#fff 1.5px,transparent 2.5px),radial-gradient(circle at 75% 11px,#fff 1.5px,transparent 2.5px),radial-gradient(circle at 50% 0,#fbe4ea 20px,transparent 21px);
+    background-size:36px 22px;background-repeat:round no-repeat}
+  .logMasukKad+#masuk{margin-top:0;border-top:0;border-radius:0 0 18px 18px;padding-top:36px;background:#fff}
   </style>`);
 
   function ringkas() {
