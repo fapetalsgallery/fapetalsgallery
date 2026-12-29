@@ -59,7 +59,12 @@
     try {
       const aset = await muatAset();
       w.querySelector("section").innerHTML = lukisDok(jenis, j, aset[jenis]).map(c => `<img src="${c.toDataURL("image/jpeg", .85)}" alt="">`).join("");
-    } catch { w.querySelector("section").textContent = t("Dokumen tidak dapat dipaparkan.", "Could not show the document."); }
+    } catch (err) {
+      // Tunjuk punca: fail templat / font yang tiada di website, atau mesej ralat
+      const fail = ["dok-sh.jpg", "dok-inv.jpg", "dok-resit.jpg", "dok-teks.ttf", "dok-nama.ttf"];
+      const tiada = (await Promise.all(fail.map(f => fetch(f, { cache: "no-store" }).then(r => r.ok ? "" : f, () => f)))).filter(Boolean);
+      w.querySelector("section").textContent = `${t("Dokumen tidak dapat dipaparkan.", "Could not show the document.")} ${tiada.length ? t("Fail ini tiada di website: ", "Missing from the website: ") + tiada.join(", ") : String(err?.message || err?.type || err)}`;
+    }
   });
 
   // Semak mesej sebelum dihantar (baki, tempahan, sebut harga, invois, resit)

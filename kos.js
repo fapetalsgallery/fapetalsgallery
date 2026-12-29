@@ -29,7 +29,8 @@ function jumlahKira(k, dilalui) {
   const upah = kosong(k.upah) ? upahAnak + terus : k.upah;
   const untung = kosong(k.untung) ? untungAnak + terus / 1.5 : k.untung;
   const overhead = (bahan + upah) * (Number(k.overhead) || 0) / 100;
-  return { bahan, upah, untung, overhead, kos: bahan + upah + overhead, cadangan: bahan + upah + overhead + untung, hilang };
+  const utiliti = (bahan + upah) * (Number(kosong(k.utiliti) ? kew.tetapan?.utiliti : k.utiliti) || 0) / 100;
+  return { bahan, upah, untung, overhead, utiliti, kos: bahan + upah + overhead + utiliti, cadangan: bahan + upah + overhead + utiliti + untung, hilang };
 }
 
 /* ---------- Bahan mentah ---------- */
@@ -98,6 +99,7 @@ function lukisJumlah() {
   $("#jumlahKos").innerHTML = `<p class="jumlah"><span>${t("Kos bahan", "Material cost")}</span><span>${sen(r.bahan)}</span></p>
     <p class="jumlah"><span>${t("Upah", "Labour")}</span><span>${sen(r.upah)}</span></p>
     <p class="jumlah"><span>Overhead (${Number(edKira.overhead) || 0}%)</span><span>${sen(r.overhead)}</span></p>
+    <p class="jumlah"><span>${t("Utiliti / elektrik", "Utilities / electricity")}</span><span>${sen(r.utiliti)}</span></p>
     <p class="jumlah besar"><span>${t("Kos pengeluaran", "Production cost")}</span><span>${rm(r.kos)}</span></p>
     <p class="jumlah"><span>${t("Untung", "Profit")}</span><span>${sen(r.untung)}</span></p>
     <p class="jumlah besar"><span>${t("Harga jual", "Sale price")}</span><span>${rm(r.cadangan)}</span></p>
@@ -129,6 +131,7 @@ function editorKira() {
     <details><summary>+ ${t("Bahan baharu", "New material")}</summary><form id="bahanPantas">${borangBahan(null, true)}<button class="btn putih penuh">${t("Simpan dan guna", "Save and use")}</button></form></details>
     ${edKira.baris.map(barisKira).join("")}
     <div class="dua"><label>${t("Upah (RM)", "Labour (RM)")}<input data-k-kira="upah" inputmode="decimal" placeholder="auto" value="${edKira.upah ?? ""}"></label><label>${t("Untung (RM)", "Profit (RM)")}<input data-k-kira="untung" inputmode="decimal" placeholder="auto" value="${edKira.untung ?? ""}"></label></div>
+    <label>${t("Utiliti / elektrik % (kosong = lalai)", "Utilities / electricity % (blank = default)")}<input data-k-kira="utiliti" inputmode="decimal" placeholder="${kew.tetapan?.utiliti || 0}" value="${edKira.utiliti ?? ""}"></label>
     <label>Overhead %<input data-k-kira="overhead" inputmode="decimal" placeholder="0" value="${edKira.overhead ?? ""}"></label>
     <p><small>${t("Kosong = auto (ikut Excel). Nombor yang anda taip menjadi jumlah akhir.", "Blank = automatic (as in Excel). A number you type becomes the final total.")}</small></p>
     <label>${t("Kod produk di website (pilihan)", "Website product code (optional)")}<input data-k-kira="kodProduk" list="kodKos" value="${esc(edKira.kodProduk)}"></label>
@@ -182,7 +185,7 @@ const ubahKira = e => {
   if (!edKira) return;
   const n = () => Math.max(0, nombor(el.value) || 0);
   const k = el.dataset.kKira;
-  if (k) edKira[k] = ["upah", "untung", "overhead"].includes(k) ? (el.value.trim() === "" ? "" : n()) : el.value;
+  if (k) edKira[k] = ["upah", "untung", "overhead", "utiliti"].includes(k) ? (el.value.trim() === "" ? "" : n()) : el.value;
   if (["upah", "untung"].includes(k)) edKira[k + "Penuh"] = true;
   if (el.dataset.b !== undefined) { const x = edKira.baris[el.dataset.b], j = el.dataset.kunci; x[j] = ["qty", "kos"].includes(j) ? n() : el.value; }
   if (k || el.dataset.b !== undefined) lukisJumlah();
@@ -221,4 +224,11 @@ document.addEventListener("input", e => {
   if (!el) { el = document.createElement("p"); el.className = "jumlah kosSeunit"; f.elements.kuantiti.closest(".dua").after(el); }
   const h = nombor(f.elements.harga.value), p = nombor(f.elements.pos.value || 0), q = nombor(f.elements.kuantiti.value);
   el.textContent = h >= 0 && p >= 0 && q > 0 ? `${t("Kos seunit", "Cost per item")}: (${rm(h)} + ${rm(p)}) / ${q} = ${sen((h + p) / q)}` : "";
+});
+
+document.addEventListener("change", e => {
+  if (!e.target.matches("[data-util-lalai]") || !dibuka()) return;
+  const v = e.target.value.trim() === "" ? 0 : nombor(e.target.value);
+  if (!(v >= 0)) return alert(t("Masukkan nombor sahaja.", "Numbers only."));
+  kew.tetapan = { ...kew.tetapan, utiliti: v, u: Date.now() }; simpanPeti(); semulaKos();
 });

@@ -68,6 +68,7 @@
     return `<div class="sempit"><h1>${t("Kalkulator Kos", "Costing Calculator")}</h1>
       <div class="pilih2" style="grid-template-columns:repeat(3,1fr)"><button type="button" class="btn putih" data-m="baru" data-jenis="bouquet">+ ${t("Costing baharu", "New costing")}</button><button type="button" class="btn putih" data-kk="urus">🏷️ Category</button><button type="button" class="btn putih" data-carikos>🔍 ${t("Cari kod", "Search")}</button></div>
       <input type="search" id="cariKos" placeholder="${t("Taip kod atau nama, contoh: F1", "Type a code or name, e.g. F1")}" value="${esc(cariKos)}" ${bukaCari ? "" : "hidden"}>
+      <label>${t("Utiliti / elektrik lalai (%) untuk semua costing", "Default utilities / electricity (%) for all costings")}<input data-util-lalai inputmode="decimal" value="${kew.tetapan?.utiliti || 0}"></label>
       ${urusKat ? `<div class="kad">${katKos().map((x, i) => `<div class="pilihan"><input data-kk="nama" data-i="${i}" value="${esc(x)}"><button type="button" class="ikon" data-kk="buang" data-i="${i}">🗑️</button></div>`).join("")}
         <label>${t("Kategori baharu (tekan Enter atau klik di luar)", "New category (press Enter or click outside)")}<input data-kk="tambah"></label></div>` : ""}
       ${editor}
@@ -132,6 +133,7 @@
       return `<div class="kad produkAdmin" data-awalan="${awalan(p)}" data-cari="${esc(`${p.kod} ${p.nama} ${p.kat}`.toLowerCase())}"><b>${esc(p.kod)}</b> · ${s === "stok" ? "Ready stock" : "Pre-order"}
         <p><button type="button" class="${p.sorok ? "btn putih" : "btn"} penuh" data-nampak="${s}" data-i="${i}">${p.sorok ? `🚫 ${t("Tidak kelihatan kepada customer", "Not visible to customer")}` : `👁️ ${t("Kelihatan kepada customer", "Visible to customer")}`}</button></p>${gambar(p)}
         <label>${t("Costing (kos seunit)", "Costing (unit cost)")}<select data-kos="pautan" data-kod="${esc(p.kod)}"><option value="">${kew.kos[p.kod] === undefined ? t("Belum ada costing", "No costing yet") : `${t("Kos lama", "Old cost")}: ${rm(kew.kos[p.kod])}`}</option>${[...(kew.kiraan || [])].sort((a, b) => susun(a.nama, b.nama)).map(k => `<option value="${k.id}" ${k === pautan ? "selected" : ""}>${esc(k.nama)} · ${rm(jumlahKira(k, new Set([k.id])).kos)}</option>`).join("")}</select></label>
+        ${pautan ? `<p>${t("Harga cadangan", "Suggested price")}: <b>${rm(jumlahKira(pautan, new Set([pautan.id])).cadangan)}</b> <button type="button" class="ikon" data-guna-harga="${s}" data-i="${i}" data-harga="${jumlahKira(pautan, new Set([pautan.id])).cadangan.toFixed(2)}">${t("Guna harga ini", "Use this price")}</button></p>` : ""}
         ${pautan ? "" : `<p><a class="ikon" href="#admin-kos">+ ${t("Buat costing di Kalkulator", "Create it in the Calculator")}</a></p>`}
         ${pautan && jumlahKira(pautan, new Set([pautan.id])).hilang ? `<p class="ralat">⚠️ ${t("Costing ini ada bahan yang hilang. Edit dahulu.", "This costing has a missing material. Edit it first.")}</p>` : ""}
         ${medanP(s, i, "nama", t("Nama", "Name"), p.nama)}<div class="dua">${medanP(s, i, "harga", t("Harga (RM)", "Price (RM)"), p.harga, "decimal")}${medanP(s, i, "kat", t("Kategori", "Category"), p.kat)}</div>${blokStok(s, p, i)}
@@ -613,3 +615,13 @@
   document.addEventListener("click", e => { if (e.target.closest("#menuTepi a, #menuTepi button") || !e.target.closest("#menuTepi, #butangMenu")) document.body.classList.remove("menuBuka"); });
   setTimeout(pasang, 0);
 })();
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-guna-harga]");
+  if (!b || !dibuka()) return;
+  const s = b.dataset.gunaHarga, p = (s === "stok" ? drafStok.data : draf.data.produk)[b.dataset.i];
+  if (!confirm(`${t("Tukar harga jual kepada", "Change the selling price to")} RM ${b.dataset.harga}?`)) return;
+  p.harga = Number(b.dataset.harga);
+  if (s === "stok") simpanDraf("fa_drafstok", drafStok); else simpanDraf("fa_draf", draf);
+  semulaAdmin();
+});
