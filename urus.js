@@ -105,7 +105,7 @@ document.addEventListener("submit", e => {
   const f = e.target;
   if (!dibuka() || !["tetapanDok", "stafBaru", "slipBaru"].includes(f.id)) return;
   const v = Object.fromEntries(new FormData(f));
-  if (f.id === "tetapanDok") { kew.tetapan = { alamat: v.alamat.trim(), bayaran: v.bayaran.trim(), u: Date.now() }; simpanSemula(); return alert(t("Disimpan.", "Saved.")); }
+  if (f.id === "tetapanDok") { kew.tetapan = { ...kew.tetapan, alamat: v.alamat.trim(), bayaran: v.bayaran.trim(), u: Date.now() }; simpanSemula(); return alert(t("Disimpan.", "Saved.")); }
   if (f.id === "stafBaru") {
     const asas = nombor(v.asas);
     if (!v.nama.trim() || !v.asas.trim() || !(asas >= 0)) return alert(t("Isi nama dan gaji asas.", "Enter a name and basic salary."));

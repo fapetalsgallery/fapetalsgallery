@@ -26,8 +26,8 @@ function jumlahKira(k, dilalui) {
     bahanAnak += x.qty * r.bahan; upahAnak += x.qty * r.upah; untungAnak += x.qty * r.untung; hilang ||= r.hilang;
   }
   const bahan = terus + bahanAnak;
-  const upah = upahAnak + (kosong(k.upah) ? terus : k.upah);
-  const untung = untungAnak + (kosong(k.untung) ? terus / 1.5 : k.untung);
+  const upah = kosong(k.upah) ? upahAnak + terus : k.upahPenuh ? k.upah : upahAnak + k.upah;
+  const untung = kosong(k.untung) ? untungAnak + terus / 1.5 : k.untungPenuh ? k.untung : untungAnak + k.untung;
   return { bahan, upah, untung, kos: bahan + upah, cadangan: bahan + upah + untung, hilang };
 }
 
@@ -85,6 +85,11 @@ function halamanBahan() {
 /* ---------- Kalkulator kos ---------- */
 const kiraBaru = jenis => ({ id: null, nama: "", jenis, baris: [], upah: "", untung: "", kodProduk: "" });
 function lukisJumlah() {
+  // Tunjuk amaun auto dalam ruang Upah dan Untung yang kosong
+  if (edKira) {
+    const a = jumlahKira(edKira, new Set([edKira.id]));
+    for (const k of ["upah", "untung"]) { const el = $(`[data-k-kira="${k}"]`); if (el) el.placeholder = `auto: ${a[k].toFixed(2)}`; }
+  }
   if (!edKira || !$("#jumlahKos")) return;
   const r = jumlahKira(edKira, new Set([edKira.id]));
   edKira.baris.forEach((x, i) => { const el = $(`[data-nilai="${i}"]`); if (el) { const n = kosBaris(x, new Set([edKira.id])); el.textContent = n === null ? "⚠️" : sen(n); } });
@@ -118,7 +123,7 @@ function editorKira() {
     <details><summary>+ ${t("Bahan baharu", "New material")}</summary><form id="bahanPantas">${borangBahan(null, true)}<button class="btn putih penuh">${t("Simpan dan guna", "Save and use")}</button></form></details>
     ${edKira.baris.map(barisKira).join("")}
     <div class="dua"><label>${t("Upah (RM)", "Labour (RM)")}<input data-k-kira="upah" inputmode="decimal" placeholder="auto" value="${edKira.upah ?? ""}"></label><label>${t("Untung (RM)", "Profit (RM)")}<input data-k-kira="untung" inputmode="decimal" placeholder="auto" value="${edKira.untung ?? ""}"></label></div>
-    <p><small>${t("Kosong = ikut Excel: upah sama dengan kos bahan, untung = kos bahan ÷ 1.5.", "Blank = as in Excel: labour equals material cost, profit = material cost ÷ 1.5.")}</small></p>
+    <p><small>${t("Kosong = auto (ikut Excel). Nombor yang anda taip menjadi jumlah akhir.", "Blank = automatic (as in Excel). A number you type becomes the final total.")}</small></p>
     <label>${t("Kod produk di website (pilihan)", "Website product code (optional)")}<input data-k-kira="kodProduk" list="kodKos" value="${esc(edKira.kodProduk)}"></label>
     <datalist id="kodKos">${[...drafStok.data, ...TETAPAN.produk].map(p => `<option value="${esc(p.kod)}">${esc(p.nama)}</option>`).join("")}</datalist>
     <div id="jumlahKos"></div>
@@ -171,6 +176,7 @@ const ubahKira = e => {
   const n = () => Math.max(0, nombor(el.value) || 0);
   const k = el.dataset.kKira;
   if (k) edKira[k] = ["upah", "untung"].includes(k) ? (el.value.trim() === "" ? "" : n()) : el.value;
+  if (["upah", "untung"].includes(k)) edKira[k + "Penuh"] = true;
   if (el.dataset.b !== undefined) { const x = edKira.baris[el.dataset.b], j = el.dataset.kunci; x[j] = ["qty", "kos"].includes(j) ? n() : el.value; }
   if (k || el.dataset.b !== undefined) lukisJumlah();
 };

@@ -5,7 +5,7 @@
   document.head.insertAdjacentHTML("beforeend", `<style>.graf{display:flex;gap:6px;align-items:flex-end;height:150px}.graf>div{flex:1;text-align:center;font-size:11px}.graf i{display:inline-block;width:40%;background:#d9668a;vertical-align:bottom}.graf i+i{background:#2b2226}</style>`);
 
   const alertAsal = window.alert;
-  window.alert = m => alertAsal(/GitHub/.test(m) ? t("Ditambah. Disimpan terus ke website.", "Added. Saved straight to the website.") : m);
+  window.alert = m => alertAsal(/Storan penuh|Storage is full/.test(m) ? t("Storan penuh. Perubahan ini TIDAK disimpan. Buang beberapa gambar dahulu.", "Storage is full. This change was NOT saved. Remove some photos first.") : /GitHub/.test(m) ? t("Ditambah. Disimpan terus ke website.", "Added. Saved straight to the website.") : m);
 
   const sama = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
   function kodKira(k) {
@@ -136,7 +136,9 @@
         ${pautan && jumlahKira(pautan, new Set([pautan.id])).hilang ? `<p class="ralat">⚠️ ${t("Costing ini ada bahan yang hilang. Edit dahulu.", "This costing has a missing material. Edit it first.")}</p>` : ""}
         ${medanP(s, i, "nama", t("Nama", "Name"), p.nama)}<div class="dua">${medanP(s, i, "harga", t("Harga (RM)", "Price (RM)"), p.harga, "decimal")}${medanP(s, i, "kat", t("Kategori", "Category"), p.kat)}</div>${blokStok(s, p, i)}
         ${medanP(s, i, "info", t("Penerangan", "Description"), p.info)}
-        <label>${t("Tukar gambar", "Change photo")}<input type="file" accept="image/*" data-pf="${s}" data-i="${i}"></label>
+        <label>${t("Tukar gambar utama", "Change main photo")}<input type="file" accept="image/*" data-pf="${s}" data-i="${i}"></label>
+        <div class="galeri">${(p.tambahan || []).map((r, n) => `<div><img class="gambar" src="${esc(srcGambar(r))}" alt="" loading="lazy"><button type="button" class="ikon" data-gbuang="${s}" data-i="${i}" data-n="${n}" aria-label="${t("Buang gambar", "Remove photo")}">✕</button></div>`).join("")}</div>
+        <label>${t("Tambah gambar lain (boleh pilih banyak)", "Add more photos (select several)")}<input type="file" accept="image/*" multiple data-gtambah="${s}" data-i="${i}"></label>
         <button type="button" class="ikon" data-pp="${s}" data-i="${i}">🗑️ ${t("Padam", "Delete")}</button></div>`;
     };
     pilihAwal();
@@ -458,4 +460,156 @@
       if (j && (j.event || j.wishcard)) k.querySelector("summary").insertAdjacentHTML("afterend", `<p class="infoEvent">${j.event ? `Event: ${esc(j.event)}<br>` : ""}${j.wishcard ? `Wish card: ${esc(j.wishcard)}` : ""}</p>`);
     });
   };
+})();
+
+// Pelanggan: dikumpul daripada semua pesanan
+(() => {
+  const kunciTel = x => String(x || "").replace(/\D/g, "").replace(/^60/, "0");
+  const kunciNama = x => String(x || "").trim().toLowerCase().replace(/\s+/g, " ");
+  const jumlahJ = j => Math.max(0, j.item.reduce((s, i) => s + i.qty * i.harga, 0) - (j.diskaun || 0)) + (j.pos || 0);
+  let cari = "";
+  function pelanggan() {
+    const senarai = [];
+    // Pesanan bernombor telefon diproses dahulu, supaya pesanan tanpa telefon boleh dipadankan ikut nama
+    const susunan = [...kew.jualan].sort((a, b) => !!kunciTel(b.tel) - !!kunciTel(a.tel) || String(b.tarikh).localeCompare(a.tarikh));
+    for (const j of susunan) {
+      const tel = kunciTel(j.tel), nama = kunciNama(j.nama);
+      if (!nama && !tel) continue;
+      let p = senarai.find(p => tel ? p.kunciTel === tel : p.kunciNama === nama);
+      if (!p) senarai.push(p = { kunciTel: tel, kunciNama: nama, nama: j.nama, tel: j.tel || "", alamat: "", order: [] });
+      p.order.push(j);
+    }
+    // Butiran diambil daripada pesanan terkini yang mengisinya
+    for (const p of senarai) {
+      p.order.sort((a, b) => String(b.tarikh).localeCompare(a.tarikh));
+      for (const k of ["nama", "tel", "alamat"]) p[k] = p.order.find(j => j[k])?.[k] || p[k];
+    }
+    return senarai.sort((a, b) => String(a.nama).localeCompare(b.nama));
+  }
+  // Kod diskaun pelanggan: FAPGV0001, FAPGV0002, ...
+  const baucar = () => kew.tetapan?.voucher || {};
+  const kunciB = p => [p.kunciTel, p.kunciNama].find(k => k && baucar()[k]) || p.kunciTel || p.kunciNama;
+  const kodBaharu = () => "FAPGV" + String(1 + Math.max(0, ...Object.values(baucar()).map(v => +(/^FAPGV(\d+)$/.exec(v.kod) || [0, 0])[1]))).padStart(4, "0");
+  const simpanB = (k, v) => { kew.tetapan = { ...kew.tetapan, voucher: { ...baucar(), [k]: v }, u: Date.now() }; simpanPeti(); };
+  const teks = p => `${p.nama} ${p.tel} ${p.alamat} ${baucar()[kunciB(p)]?.kod || ""}`.toLowerCase();
+  function isiBorang(p) {
+    const f = $("#kewJual");
+    if (!f) return;
+    for (const k of ["nama", "tel", "alamat"]) if (f.elements.namedItem(k)) f.elements.namedItem(k).value = p[k] || "";
+    const b = baucar()[kunciB(p)], kotak = f.querySelector(".cadangan");
+    kotak?.replaceChildren();
+    if (b?.layak) kotak?.insertAdjacentHTML("beforeend", `<p class="nota">${t("Pelanggan layak diskaun. Kod", "Customer qualifies for a discount. Code")}: <b>${esc(b.kod)}</b></p>`);
+    f.scrollIntoView({ block: "start" });
+  }
+  function halaman() {
+    const l = pelanggan();
+    return `<div class="sempit"><h1>${t("Pelanggan", "Customers")} (${l.length})</h1><input type="search" id="cariPelanggan" placeholder="${t("Cari nama atau telefon", "Search name or phone")}" value="${esc(cari)}">
+      ${l.map((p, i) => `<details class="kad pelanggan" data-cari="${esc(teks(p))}" ${teks(p).includes(cari) ? "" : "hidden"}><summary><b>${esc(p.nama)}</b> · ${esc(p.tel || t("tiada telefon", "no phone"))}</summary>
+        <p>${esc(p.alamat || t("Tiada alamat", "No address"))}</p><p>${p.order.length} ${t("pesanan", "order(s)")} · ${rm(p.order.reduce((s, j) => s + jumlahJ(j), 0))}</p>
+        ${p.order.map(j => `<p><small>${esc(j.tarikh)} · ${esc(j.no || "-")} · ${rm(jumlahJ(j))}<br>${j.item.map(x => `${x.qty} x ${esc(x.nama)}`).join(", ")}</small></p>`).join("")}
+        <label><input type="checkbox" data-layak="${i}" ${baucar()[kunciB(p)]?.layak ? "checked" : ""}> ${t("Penuhi syarat diskaun", "Meets discount requirement")}</label>
+        ${baucar()[kunciB(p)]?.layak ? `<label>${t("Kod diskaun", "Discount code")}<input data-kodb="${i}" value="${esc(baucar()[kunciB(p)].kod)}"></label>` : ""}
+        <button type="button" class="btn penuh" data-plg="${i}">+ ${t("Pesanan baharu", "New order")}</button></details>`).join("")}</div>`;
+  }
+  document.addEventListener("change", e => {
+    const el = e.target, { layak, kodb } = el.dataset;
+    if ((layak === undefined && kodb === undefined) || !dibuka()) return;
+    const p = pelanggan()[layak ?? kodb], k = kunciB(p), lama = baucar()[k];
+    if (layak !== undefined) simpanB(k, { kod: lama?.kod || kodBaharu(), layak: el.checked });
+    else {
+      const kod = el.value.trim().toUpperCase();
+      if (!kod || Object.entries(baucar()).some(([x, v]) => x !== k && v.kod === kod)) { el.value = lama.kod; return alert(t("Kod kosong atau sudah digunakan.", "Code is empty or already used.")); }
+      simpanB(k, { ...lama, kod });
+    }
+    const y = scrollY, nama = p.kunciNama; papar(); scrollTo(0, y);
+    const kad = [...document.querySelectorAll(".pelanggan")].find(d => d.dataset.cari.startsWith(nama));
+    if (kad) kad.open = true;
+  });
+  // Cadangan nama semasa menaip dalam borang pesanan baharu
+  let padanan = [];
+  function cadang(el) {
+    const q = kunciNama(el.value), label = el.closest("label");
+    let kotak = el.form.querySelector(".cadangan");
+    if (!kotak) { kotak = Object.assign(document.createElement("div"), { className: "cadangan pilihan" }); label.after(kotak); }
+    padanan = pelanggan().filter(p => !q || teks(p).includes(q)).slice(0, 8);
+    kotak.innerHTML = padanan.map((p, i) => `<button type="button" class="ikon" data-cadang="${i}">${esc(p.nama)}${p.tel ? " · " + esc(p.tel) : ""}</button>`).join("");
+  }
+  const namaBorang = el => el.name === "nama" && el.form?.id === "kewJual";
+  document.addEventListener("focusin", e => { if (dibuka() && namaBorang(e.target)) cadang(e.target); });
+  document.addEventListener("input", e => {
+    if (dibuka() && namaBorang(e.target)) cadang(e.target);
+    if (e.target.id === "cariPelanggan") {
+      cari = e.target.value.toLowerCase();
+      document.querySelectorAll(".pelanggan").forEach(k => { k.hidden = !k.dataset.cari.includes(cari); });
+    }
+  });
+  document.addEventListener("click", e => {
+    const c = e.target.closest("[data-cadang]"), b = e.target.closest("[data-plg]");
+    if (c && dibuka()) return isiBorang(padanan[c.dataset.cadang]);
+    if (b && dibuka()) {
+      const p = pelanggan()[b.dataset.plg];
+      location.hash = "#admin-order";
+      setTimeout(() => isiBorang(p), 100);
+    }
+  });
+  const paparAsal = papar;
+  papar = function () {
+    paparAsal();
+    if (!location.hash.startsWith("#admin") || !dibuka()) return;
+    const sendiri = location.hash === "#admin-pelanggan";
+    if (sendiri) $("#halaman").innerHTML = barAdmin() + halaman();
+    const a = $('#halaman .pilihan a[href="#admin-tempahan"]');
+    if (!a) return;
+    a.textContent = `🔔 ${t("Peringatan", "Reminders")}`;
+    a.insertAdjacentHTML("afterend", `<a class="ikon" href="#admin-pelanggan">👤 ${t("Pelanggan", "Customers")}</a>${sendiri ? `<a class="ikon" href="#admin-produk">Product</a>` : ""}`);
+  };
+})();
+
+// Gambar tambahan: dipaparkan sebagai galeri pada halaman produk
+(() => {
+  const sumber = s => s === "stok" ? drafStok.data : draf.data.produk;
+  const simpanS = s => s === "stok" ? simpanDraf("fa_drafstok", drafStok) : simpanDraf("fa_draf", draf);
+  document.addEventListener("change", async e => {
+    const el = e.target, { gtambah: s, i } = el.dataset;
+    if (!s || !dibuka() || !el.files.length) return;
+    const p = sumber(s)[i], fail = [...el.files], asal = p.tambahan || [], baru = [];
+    el.disabled = true;
+    try { for (const f of fail) baru.push(await kecilkan(f, 600)); }
+    catch { el.disabled = false; return tidakBoleh(); }
+    p.tambahan = [...asal, ...baru];
+    if (!simpanS(s)) p.tambahan = asal; // storan penuh: simpanDraf sudah memberi amaran
+    semulaAdmin();
+  });
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-gbuang]");
+    if (!b || !dibuka() || !confirm(t("Buang gambar ini?", "Remove this photo?"))) return;
+    const { gbuang: s, i, n } = b.dataset;
+    sumber(s)[i].tambahan.splice(n, 1); simpanS(s); semulaAdmin();
+  });
+})();
+
+// Menu admin di sebelah tepi (telefon: dibuka dengan butang ☰)
+(() => {
+  document.head.insertAdjacentHTML("beforeend", `<style>
+  #menuTepi{position:fixed;top:0;bottom:0;left:0;z-index:120;width:230px;display:flex;flex-direction:column;flex-wrap:nowrap;overflow-y:auto;margin:0;padding:16px 12px;gap:6px;background:#fff;border-right:1px solid #e9bfce}
+  #menuTepi>*{flex:none;text-align:left}
+  #menuTepi .jenama{font-weight:700;font-size:18px;margin-bottom:10px;color:#2b2226}
+  #butangMenu{position:fixed;left:12px;bottom:12px;z-index:121}
+  @media (max-width:899px){#menuTepi{transform:translateX(-100%);visibility:hidden}body.menuBuka #menuTepi{transform:none;visibility:visible;padding-bottom:80px}}
+  @media (min-width:900px){#butangMenu{display:none}body.adaMenu{padding-left:230px}}
+  </style>`);
+  const butang = document.body.appendChild(Object.assign(document.createElement("button"), { type: "button", id: "butangMenu", className: "btn", textContent: "☰ Menu", hidden: true }));
+  butang.addEventListener("click", () => document.body.classList.toggle("menuBuka"));
+  function pasang() {
+    const nav = $("#halaman [data-kunci-akaun]")?.parentElement;
+    butang.hidden = !nav;
+    document.body.classList.toggle("adaMenu", !!nav);
+    if (!nav) return document.body.classList.remove("menuBuka");
+    if (nav.id !== "menuTepi") nav.id = "menuTepi";
+    if (!nav.querySelector(".jenama")) nav.insertAdjacentHTML("afterbegin", `<div class="jenama">FA Petals Gallery</div>`);
+    nav.querySelectorAll("a").forEach(a => { const aktif = a.getAttribute("href") === location.hash; if (a.classList.contains("btn") !== aktif) { a.classList.toggle("btn", aktif); a.classList.toggle("ikon", !aktif); } });
+  }
+  new MutationObserver(pasang).observe($("#halaman"), { childList: true, subtree: true });
+  document.addEventListener("click", e => { if (e.target.closest("#menuTepi a, #menuTepi button") || !e.target.closest("#menuTepi, #butangMenu")) document.body.classList.remove("menuBuka"); });
+  setTimeout(pasang, 0);
 })();
