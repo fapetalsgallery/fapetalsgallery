@@ -20,7 +20,7 @@
   document.head.insertAdjacentHTML("beforeend", `<style>
   #menuTepi{background:#fdf6ec!important}
   .kadRingkas{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}.kadRingkas .kad{margin:0}.kadRingkas b{display:block;font-size:22px}
-  .logMasukKad{background:#fbc4d8;border-radius:18px 18px 0 0;text-align:center;padding:22px}.logMasukKad img{width:130px;height:130px;object-fit:contain;border-radius:50%;background:#fff}
+  .logMasukKad{background:#fbe4ea;border-radius:18px 18px 0 0;text-align:center;padding:22px}.logMasukKad img{width:130px;height:130px;object-fit:contain;border-radius:50%;background:#fff}
   </style>`);
 
   function ringkas() {
@@ -58,6 +58,15 @@
       for (const [g, el] of pecah($("#halaman"))) {
         const tunjuk = halaman ? g === halaman || g === "terbit" : false;
         if (!tunjuk && !el.contains(nav) && el.tagName !== "H1") el.style.display = "none";
+      }
+      // Medan pengumuman / promosi dipindahkan dari Muka depan ke halaman Content / promo
+      const promo = '[data-utama^="pengumuman"]';
+      if (halaman === "utama") document.querySelectorAll(`#halaman ${promo}`).forEach(el => el.closest("label").remove());
+      if (halaman === "blok") {
+        const s = document.createElement("div"), kad = Object.assign(document.createElement("div"), { className: "kad" });
+        s.innerHTML = editorUtama();
+        kad.append(...[...s.querySelectorAll(promo)].map(el => el.closest("label")));
+        $("#halaman h1")?.insertAdjacentElement("afterend", kad);
       }
       const item = MENU.find(m => m[0] === h);
       tajuk(L(item[2], item[3]));

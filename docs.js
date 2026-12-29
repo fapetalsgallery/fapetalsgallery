@@ -5,7 +5,7 @@
   document.head.insertAdjacentHTML("beforeend", `<style>
   .tingkap{position:fixed;inset:0;z-index:200;background:rgba(43,34,38,.55);display:flex;align-items:center;justify-content:center;padding:14px}
   .tingkap>div{background:#fdf6ec;border-radius:16px;width:100%;max-width:440px;max-height:92vh;overflow:auto}
-  .tingkap header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#fbc4d8;font-weight:700}
+  .tingkap header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#fbe4ea;font-weight:700}
   .tingkap section{padding:14px 16px}.tingkap img{width:100%;margin-bottom:8px}.tingkap textarea{width:100%;min-height:200px}
   </style>`);
   function tingkap(tajuk, isi) {
