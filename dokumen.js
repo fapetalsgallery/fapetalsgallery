@@ -88,7 +88,7 @@ function barisRingkasan(jenis, j) {
     else r.push(["DEPOSIT", j.deposit, true]);
     r.push(["BALANCE", baki(j), true]);
   }
-  if (jenis === "resit") r.push(["PAID", diterima(j), true], ["BALANCE", baki(j), true]);
+  if (jenis === "resit") r.push(["PAID", diterima(j), true], ...(baki(j) > 0.004 ? [["BALANCE", baki(j), true]] : []));
   return r;
 }
 // Teks ringkas untuk WhatsApp
@@ -179,6 +179,12 @@ function lukisDok(jenis, j, latar) {
     huruf(16.5, 700, "DokTeks", .4); teks(label, 449, yy);
     huruf(16.5, tebal ? 700 : 400, "DokTeks", .8); teks(rmDok(nilai), 667, yy, "right");
   });
+  if (jenis === "resit" && baki(j) <= 0.004) {
+    x.save(); x.translate(560, bawah + 38 + ringkasan.length * jarakR + 26); x.rotate(-0.17);
+    x.strokeStyle = x.fillStyle = "#b8437c"; x.globalAlpha = .85;
+    x.lineWidth = 4; x.strokeRect(-72, -31, 144, 62); x.lineWidth = 1.5; x.strokeRect(-65, -24, 130, 48);
+    huruf(34, 700, "DokTeks", 5); teks("PAID", 0, 12, "center"); x.restore(); x.fillStyle = "#111";
+  }
   if (arahan) {
     huruf(15.5, 700, "DokTeks", .8); teks("Send Payment To :", 74, bawah + 46);
     huruf(14.5, 400, "DokTeks", .3);
