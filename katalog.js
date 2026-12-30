@@ -1,3 +1,5 @@
+// [tajuk, penerangan]. Ayat panjang yang pernah ditaip sebagai tajuk dianggap penerangan.
+const kepalaMedia = d => { const tajuk = d.mediaTajuk || "Media", p = d.mediaPenerangan; return tajuk.length > 60 ? ["Media", p ?? tajuk] : [tajuk, p || ""]; };
 // Katalog ringan, butang Kembali, kalkulator %, dan Media untuk pelanggan
 (() => {
   let jenis = "", kat = "", cari = "", buka = "";
@@ -100,12 +102,12 @@
     paparAsal();
     const h = location.hash;
     $('a[href="#/reviews"]')?.insertAdjacentHTML("afterend", `<a href="#/media" class="${h === "#/media" ? "aktif" : ""}">Media</a>`);
-    if (h === "#/media") $("#halaman").innerHTML = `<div class="sempit"><h1>${esc(TETAPAN.mediaTajuk || "Media")}</h1><div class="grid">${tingkapMedia().map(m => `<figure class="kad"><img src="${esc(m.url)}" alt="${esc(m.nama)}" style="width:100%" loading="lazy"><figcaption><b>${esc(m.nama)}</b>${m.info ? `<br>${esc(m.info)}` : ""}</figcaption></figure>`).join("") || `<p>${t("Belum ada gambar.", "No photos yet.")}</p>`}</div></div>`;
+    if (h === "#/media") $("#halaman").innerHTML = `<div class="sempit"><div class="hero"><h1>${esc(kepalaMedia(TETAPAN)[0])}</h1>${kepalaMedia(TETAPAN)[1] ? `<p>${esc(kepalaMedia(TETAPAN)[1])}</p>` : ""}</div>${[["moment", "01. Customer Moment"], ["event", "02. Events"]].map(([k, tajuk]) => `<h2>${tajuk}</h2><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${tingkapMedia().filter(m => (m.bahagian || "moment") === k).map(m => `<figure class="kad" style="margin:0;padding:8px"><img src="${esc(m.url)}" alt="${esc(m.info || "FA Petals Gallery")}" style="display:block;width:100%;border-radius:10px" loading="lazy">${m.info ? `<figcaption>${esc(m.info)}</figcaption>` : ""}</figure>`).join("") || `<p>${t("Belum ada gambar.", "No photos yet.")}</p>`}</div>`).join("")}</div>`;
     if (!h.startsWith("#admin") || !dibuka()) return;
     lukis(); baru();
-    if (h === "#admin-media") $("#halaman h1")?.insertAdjacentHTML("afterend", `<label class="kad">${t("Tajuk halaman Media (dipaparkan kepada customer)", "Media page header (shown to customers)")}<input data-mediatajuk value="${esc(draf.data.mediaTajuk || "Media")}"></label>`);
+    if (h === "#admin-media") $("#halaman h1")?.insertAdjacentHTML("afterend", `<label class="kad">${t("Tajuk halaman Media (dipaparkan kepada customer)", "Media page header (shown to customers)")}<input data-mediatajuk maxlength="60" value="${esc(kepalaMedia(draf.data)[0])}"></label><label class="kad">${t("Penerangan header", "Header description")}<textarea data-mediapenerangan rows="5">${esc(kepalaMedia(draf.data)[1])}</textarea></label>`);
     if (h === "#admin-media") (draf.data.media || []).forEach(m => {
-      $(`[data-namamedia="${m.id}"]`)?.closest("label").insertAdjacentHTML("afterend", `<label>${t("Penerangan", "Description")}<textarea data-mediainfo="${m.id}">${esc(m.info || "")}</textarea></label>`);
+      $(`[data-namamedia="${m.id}"]`)?.closest("label").insertAdjacentHTML("afterend", `<label>${t("Penerangan", "Description")}<textarea data-mediainfo="${m.id}">${esc(m.info || "")}</textarea></label><label>${t("Kategori", "Category")}<select data-mediabahagian="${m.id}"><option value="moment">01. Customer Moment</option><option value="event" ${m.bahagian === "event" ? "selected" : ""}>02. Events</option></select></label>`);
       $(`[data-namamedia="${m.id}"]`)?.closest("label").insertAdjacentHTML("afterend", `<button type="button" class="${m.awam ? "btn" : "btn putih"} penuh" data-awam="${m.id}">${m.awam ? `👁️ ${t("Kelihatan kepada customer", "Visible to customer")}` : `🚫 ${t("Tidak kelihatan kepada customer", "Not visible to customer")}`}</button>`);
     });
     if (h === "#admin-gaji" && $("#kiraGaji") && !$("#kiraPersen")) {
@@ -184,7 +186,9 @@
     const el = e.target, d = el.dataset;
     if (!dibuka()) return;
     if (d.ulasanfoto !== undefined && el.files.length) tambahGambar(drafKand.data.ulasan[d.ulasanfoto], [...el.files]).catch(tidakBoleh);
+    if (d.mediapenerangan !== undefined) { draf.data.mediaPenerangan = el.value.trim(); draf.data.mediaTajuk = kepalaMedia(draf.data)[0]; simpanDraf("fa_draf", draf); }
     if (d.mediatajuk !== undefined) { draf.data.mediaTajuk = el.value.trim() || "Media"; simpanDraf("fa_draf", draf); }
+    if (d.mediabahagian) { draf.data.media.find(m => m.id === d.mediabahagian).bahagian = el.value; simpanDraf("fa_draf", draf); }
     if (d.mediainfo) { draf.data.media.find(m => m.id === d.mediainfo).info = el.value.trim(); simpanDraf("fa_draf", draf); }
     if (d.sumber !== undefined) { const f = el.closest(".editOrder"); f.item[d.sumber].jenis = el.value; }
   });
