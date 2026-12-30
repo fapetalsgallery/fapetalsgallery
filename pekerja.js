@@ -27,7 +27,14 @@
   }
   const tapis = () => document.querySelectorAll(".pkKad").forEach(k => { k.hidden = !(k.dataset.cari.includes(cari) && (!tapisS || k.dataset.s === tapisS) && (!tapisJ || k.dataset.j === tapisJ)); });
   const nom = v => { const x = String(v ?? "").replace(/RM|,|\s/gi, ""); return x === "" ? 0 : Number(x); };
-  const idBerikut = () => "EMP" + String(1 + Math.max(0, ...staf().map(s => +(/^EMP(\d+)$/.exec(s.idPekerja) || [0, 0])[1]))).padStart(3, "0");
+  const nomborId = l => "FAPGEID" + String(1 + Math.max(0, ...l.map(s => +(/^FAPGEID(\d+)$/.exec(s.idPekerja) || [0, 0])[1]))).padStart(3, "0");
+  const idBerikut = () => nomborId(staf());
+  // ID lama (EMP001) atau kosong ditukar kepada format FAPGEID
+  function tukarId() {
+    const l = staf().filter(s => !s.idPekerja || /^EMP\d+$/.test(s.idPekerja));
+    l.forEach(s => { s.idPekerja = nomborId(staf()); s.u = Date.now(); });
+    if (l.length) simpanPeti();
+  }
 
   const muatExcel = () => window.XLSX ? Promise.resolve() : new Promise((ok, gagal) => {
     const s = Object.assign(document.createElement("script"), { src: "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js", onload: ok, onerror: () => { s.remove(); gagal(new Error("Excel library could not load. Check the internet connection.")); } });
@@ -51,7 +58,7 @@
       if (!d.nama || [d.asas, d.elaun].some(n => n !== undefined && !(n >= 0)) || [d.lahir, d.mula].some(x => x && !/^\d{4}-\d{2}-\d{2}$/.test(x))) { langkau++; continue; }
       const ada = d.idPekerja && senarai.find(s => s.idPekerja === d.idPekerja);
       if (ada) { Object.assign(ada, d, { u: Date.now() }); kemas++; }
-      else { senarai.push({ asas: 0, elaun: 0, jawatan: "", ...d, id: idBaru(), idPekerja: d.idPekerja || "EMP" + String(1 + Math.max(0, ...senarai.map(s => +(/^EMP(\d+)$/.exec(s.idPekerja) || [0, 0])[1]))).padStart(3, "0"), u: Date.now() }); baru++; }
+      else { senarai.push({ asas: 0, elaun: 0, jawatan: "", ...d, id: idBaru(), idPekerja: d.idPekerja || nomborId(senarai), u: Date.now() }); baru++; }
     }
     if (!confirm(`Import: ${baru} new, ${kemas} updated, ${langkau} skipped (missing name or invalid number/date). Continue?`)) return;
     kew.staf = senarai; simpanPeti(); papar();
@@ -61,6 +68,7 @@
   papar = function () {
     paparAsal();
     if (!dibuka()) return;
+    if (/^#admin-(pekerja|gaji)$/.test(location.hash)) tukarId();
     if (location.hash === "#admin-pekerja") { $("#halaman").innerHTML = barAdmin() + halaman(); tapis(); }
     if (location.hash === "#admin-gaji") {
       // Elaun tetap diisi secara automatik ikut pekerja dipilih

@@ -35,7 +35,7 @@ function halamanTempahan() {
 }
 
 const kasar = s => s.asas + s.elaun + s.ot;
-const potongan = s => s.kwsp + s.socso + s.eis + s.lain + (s.lewat || 0) + (s.cuti || 0);
+const potongan = s => s.kwsp + s.socso + s.eis + s.lain + (s.lewat || 0) + (s.cuti || 0) + (s.skbbk || 0) + (s.pcb || 0);
 function barisSlip(s) {
   const b = (kiri, n) => ({ kiri, kanan: rm(n) });
   return [

@@ -2,7 +2,7 @@
 (() => {
   const wang = n => Number(n || 0).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const TEKS = [["ic", "NRIC / Passport No."], ["akaun", "Bank Acc No."], ["bank", "Bank / Branch"], ["jawatan2", "Designation"]];
-  const NOMBOR = [["hari", "Working days"], ["lewat", "Late hour (RM)"], ["cuti", "Unpaid leave (RM)"], ["kwspM", "EPF employer (RM)"], ["socsoM", "SOCSO employer (RM)"], ["eisM", "EIS employer (RM)"], ["sebenar", "Actual amount paid (RM)"]];
+  const NOMBOR = [["hari", "Working days"], ["lewat", "Late hour (RM)"], ["cuti", "Unpaid leave (RM)"], ["kwspM", "EPF employer (RM)"], ["socsoM", "SOCSO employer (RM)"], ["eisM", "EIS employer (RM)"], ["skbbk", "SKBBK employee (RM)"], ["skbbkM", "SKBBK employer (RM)"], ["pcb", "PCB (RM)"], ["sebenar", "Actual amount paid (RM)"]];
   const gajiAsal = halamanGaji;
   halamanGaji = function () {
     const medan = `<p class="nota">${t("Butiran payslip. Kosongkan maklumat pekerja untuk guna yang disimpan sebelum ini.", "Payslip details. Leave employee details blank to reuse the saved ones.")}</p>
@@ -22,7 +22,7 @@
       const staf = kew.staf.find(x => x.id === s.stafId) || {};
       for (const [k] of TEKS) { isi[k] = isi[k] || staf[k] || ""; staf[k] = isi[k]; }
       staf.u = s.u = Date.now();
-      const majikan = angkaB.kwspM + angkaB.socsoM + angkaB.eisM;
+      const majikan = angkaB.kwspM + angkaB.socsoM + angkaB.eisM + angkaB.skbbkM;
       Object.assign(s, isi, angkaB, majikan ? { majikan } : {});
       simpanPeti(); papar();
     }, 0);
@@ -42,11 +42,11 @@
     const lajur = [20, 320, 420, 520, 670, 940, 1080, 1220];
     ["SALARY", "UNIT", "RATE", "AMOUNT", "DEDUCTIONS", "EMPLOYEE", "EMPLOYER"].forEach((h, i) => { kotak(lajur[i], 344, lajur[i + 1] - lajur[i], 44, true); teks(h, (lajur[i] + lajur[i + 1]) / 2, 373, "center", 700, 18); });
     const kiri = [["WORKING DAYS", s.hari || 26, ""], ["BASIC", "", wang(basic)], ...(s.elaun ? [["ALLOWANCE", "", wang(s.elaun)]] : []), ...(s.ot ? [["OVERTIME", "", wang(s.ot)]] : [])];
-    const kanan = [["EPF", s.kwsp, s.kwspM], ["SOCSO", s.socso, s.socsoM], ["SOCSO EIS", s.eis, s.eisM], ["LATE HOUR", s.lewat], ["UNPAID LEAVE", s.cuti], ["OTHERS", s.lain]];
-    for (let i = 0; i < 7; i++) {
-      const y = 388 + i * 40; lajur.slice(0, -1).forEach((a, n) => kotak(a, y, lajur[n + 1] - a, 40));
-      if (kiri[i]) { teks(kiri[i][0], 40, y + 27); teks(kiri[i][1], 370, y + 27, "center", 700); teks(kiri[i][2], 655, y + 27, "right", 700); }
-      if (kanan[i]) { teks(kanan[i][0], 690, y + 27); if (kanan[i][1]) teks(wang(kanan[i][1]), 1065, y + 27, "right", 700); if (kanan[i][2]) teks(wang(kanan[i][2]), 1205, y + 27, "right", 700); }
+    const kanan = [["EPF", s.kwsp, s.kwspM], ["SOCSO", s.socso, s.socsoM], ["SOCSO EIS", s.eis, s.eisM], ["LATE HOUR", s.lewat], ["UNPAID LEAVE", s.cuti], ["SKBBK", s.skbbk, s.skbbkM], ["PCB", s.pcb], ["OTHERS", s.lain]];
+    for (let i = 0; i < 8; i++) {
+      const y = 388 + i * 35; lajur.slice(0, -1).forEach((a, n) => kotak(a, y, lajur[n + 1] - a, 35));
+      if (kiri[i]) { teks(kiri[i][0], 40, y + 24); teks(kiri[i][1], 370, y + 24, "center", 700); teks(kiri[i][2], 655, y + 24, "right", 700); }
+      if (kanan[i]) { teks(kanan[i][0], 690, y + 24); if (kanan[i][1]) teks(wang(kanan[i][1]), 1065, y + 24, "right", 700); if (kanan[i][2]) teks(wang(kanan[i][2]), 1205, y + 24, "right", 700); }
     }
     kotak(20, 668, 500, 42); kotak(520, 668, 150, 42); kotak(670, 668, 270, 42); kotak(940, 668, 140, 42); kotak(1080, 668, 140, 42);
     teks("GROSS PAY", 505, 696, "right", 700); teks(wang(kasarS), 655, 696, "right", 700); teks("TOTAL DEDUCTIONS", 690, 696, "left", 700); teks(wang(tolak), 1065, 696, "right", 700); teks(wang(s.majikan), 1205, 696, "right", 700);

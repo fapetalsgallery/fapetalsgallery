@@ -53,7 +53,9 @@
     const nav = $("#halaman [data-kunci-akaun]")?.parentElement;
     if (!nav) return;
     const keluar = nav.querySelector("[data-kunci-akaun]");
-    for (const [laluan, ikon, ms, en] of MENU) {
+    const susunan = kew?.tetapan?.menu || [], kedudukan = x => (susunan.indexOf(x[0]) + 1) || 999;
+    window.MENU_ADMIN = [...MENU].sort((x, y) => kedudukan(x) - kedudukan(y));
+    for (const [laluan, ikon, ms, en] of window.MENU_ADMIN) {
       const a = nav.querySelector(`a[href="#${laluan}"]`) || Object.assign(document.createElement("a"), { className: "ikon", href: "#" + laluan });
       a.textContent = `${ikon} ${L(ms, en)}`;
       nav.insertBefore(a, keluar);

@@ -41,7 +41,10 @@ const had = p => p.habis ? 0 : p.stok === undefined ? 99 : p.stok;
 const kategori = data => [...new Set(data.map(p => p.kat))];
 // Kategori = kategori item + kategori tambahan (termasuk yang belum ada item).
 const katTambahan = data => data.kategori || ["Corsage Flower"];
-const senaraiKategori = (data = TETAPAN) => [...new Set([...kategori(data.produk), ...katTambahan(data)])];
+// Susunan kategori boleh ditetapkan admin (data.susunKat)
+const senaraiKategori = (data = TETAPAN) => { const u = data.susunKat || [], n = k => (u.indexOf(k) + 1) || 999; return [...new Set([...kategori(data.produk), ...katTambahan(data)])].sort((x, y) => n(x) - n(y)); };
+const LANGKAH = { ms: ["Pilih design daripada katalog atau bina custom bouquet.", "Pilih tarikh dan isi maklumat.", "Kedai sahkan harga, kemudian bayar deposit.", "Hantar resit melalui WhatsApp."], en: ["Pick a design from the catalogue or build a custom bouquet.", "Choose a date and fill in your details.", "The shop confirms the price, then you pay the deposit.", "Send your receipt on WhatsApp."] };
+const langkahOrder = (c = TETAPAN.caraOrder || LANGKAH) => t((c.ms?.length ? c.ms : LANGKAH.ms).join("\n"), (c.en?.length ? c.en : LANGKAH.en).join("\n")).split("\n");
 const samaKat = (nama, data) => senaraiKategori(data).find(k => k.toLowerCase() === nama.toLowerCase());
 const senaraiTroli = () => Object.keys(troli).map(k => { const p = cariItem(k); return p && { ...p, qty: Math.min(troli[k], had(p)) }; }).filter(p => p && p.qty > 0);
 const jumlahProduk = () => senaraiTroli().reduce((s, p) => s + p.harga * p.qty, 0);
@@ -99,12 +102,7 @@ function utama() {
     <div class="grid">${(pilihan.length ? pilihan : contoh).map(kad).join("")}</div>
     <p><a href="#/preorder">${t("Lihat semua", "View all")} →</a></p>
     <h2>${t("Cara order", "How to order")}</h2>
-    <ol class="langkah">
-      <li>${t("Pilih design daripada katalog atau bina custom bouquet.", "Pick a design from the catalogue or build a custom bouquet.")}</li>
-      <li>${t("Pilih tarikh dan isi maklumat.", "Choose a date and fill in your details.")}</li>
-      <li>${t("Kedai sahkan harga, kemudian bayar deposit.", "The shop confirms the price, then you pay the deposit.")}</li>
-      <li>${t("Hantar resit melalui WhatsApp.", "Send your receipt on WhatsApp.")}</li>
-    </ol>
+    <ol class="langkah">${langkahOrder().map(x => `<li>${esc(x)}</li>`).join("")}</ol>
     ${kandunganAsal.ulasan.length ? `<h2>${t("Kata pelanggan", "Kind words")}</h2>${kandunganAsal.ulasan.slice(0, 3).map(kadUlasan).join("")}<p><a href="#/reviews">${t("Lihat semua ulasan", "View all reviews")} →</a></p>` : ""}`;
 }
 

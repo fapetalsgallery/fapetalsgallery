@@ -433,6 +433,7 @@
     const j = kew.jualan.find(x => x.id === f.dataset.id) || {};
     nota.closest("label").insertAdjacentHTML("beforebegin", `<label>Event<input name="event" list="senaraiEvent" value="${esc(j.event || "")}" placeholder="${t("contoh: Graduasi", "e.g. Graduation")}" autocomplete="off"></label>
       <datalist id="senaraiEvent">${EVENT.map(x => `<option value="${x}">`).join("")}</datalist>
+      <div class="dua">${[["tarikhDeposit", t("Tarikh bayar deposit", "Deposit paid on")], ["tarikhBaki", t("Tarikh bayar baki", "Balance paid on")]].map(([n, l]) => `<label>${l}<input type="date" name="${n}" value="${esc(j[n] || "")}"></label>`).join("")}</div>
       <label>Wish card (${t("ucapan", "message")})<textarea name="wishcard">${esc(j.wishcard || "")}</textarea></label>`);
   };
   const semua = () => { if (dibuka()) document.querySelectorAll("#kewJual, .editOrder").forEach(tambahMedan); };
@@ -444,11 +445,12 @@
     const f = e.target;
     if (f.id !== "kewJual" && !f.classList?.contains("editOrder")) return;
     const event = f.elements.namedItem("event")?.value.trim() || "", wishcard = f.elements.namedItem("wishcard")?.value.trim() || "";
+    const tarikhDeposit = f.elements.namedItem("tarikhDeposit")?.value || "", tarikhBaki = f.elements.namedItem("tarikhBaki")?.value || "";
     const sebelum = new Map(kew.jualan.map(j => [j.id, j.u]));
     setTimeout(() => {
       const j = kew.jualan.find(x => f.dataset.id ? x.id === f.dataset.id && x.u !== sebelum.get(x.id) : !sebelum.has(x.id));
       if (!j) return; // simpanan gagal
-      Object.assign(j, { event, wishcard, u: Date.now() });
+      Object.assign(j, { event, wishcard, tarikhDeposit, tarikhBaki, u: Date.now() });
       simpanPeti(); if ($("#senaraiOrder")) lukisSenarai();
     }, 0);
   }, true);

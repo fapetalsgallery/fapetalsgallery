@@ -43,10 +43,10 @@ function custom() {
     <h2>1. ${t("Pilih", "Choose")}</h2>
     <label>${t("Kod design daripada katalog (jika ada)", "Design code from the catalogue (if any)")}<input name="design" placeholder="M7" autocapitalize="characters"></label>
     <p>${t("Atau bina bouquet sendiri:", "Or build your own bouquet:")}</p>
-    ${pilihKuantiti(t("Bunga", "Flowers"), itemKat("Bunga Per Tangkai"))}
-    ${pilihKuantiti(t("Daun", "Leaves"), itemKat("Daun"))}
-    ${pilihKuantiti("Wrapping", itemKat("Gaya Wrapping"))}
-    ${pilihKuantiti("Add On", itemKat("Add On"))}
+    ${pilihKuantiti(t("Bunga", "Flowers"), itemKat(TETAPAN.katCustom?.["Bunga Per Tangkai"] || "Bunga Per Tangkai"))}
+    ${pilihKuantiti(t("Daun", "Leaves"), itemKat(TETAPAN.katCustom?.["Daun"] || "Daun"))}
+    ${pilihKuantiti("Wrapping", itemKat(TETAPAN.katCustom?.["Gaya Wrapping"] || "Gaya Wrapping"))}
+    ${pilihKuantiti("Add On", itemKat(TETAPAN.katCustom?.["Add On"] || "Add On"))}
     <details class="kad"><summary><b>${t("Warna", "Colours")}</b></summary>
       <img src="warna.jpg" alt="${t("Carta warna 01 hingga 25", "Colour chart 01 to 25")}" class="carta">
       <div class="pilihan">${Array.from({ length: 25 }, (_, i) => String(i + 1).padStart(2, "0")).map(n => `<label><input type="checkbox" name="warna" value="${n}">${n}</label>`).join("")}</div></details>

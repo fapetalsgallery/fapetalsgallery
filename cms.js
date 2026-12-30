@@ -1,5 +1,5 @@
 // Media library, gambar produk/kategori, blok muka depan. Disimpan dalam data kedai (data.js / Terbitkan).
-const KAT_KUNCI = ["Bunga Per Tangkai", "Daun", "Gaya Wrapping", "Add On"]; // dipakai oleh borang Custom
+const KAT_KUNCI = []; // semua nama kategori boleh diubah; borang Custom ikut TETAPAN.katCustom // dipakai oleh borang Custom
 const sumberData = () => (dibuka() ? draf.data : TETAPAN);
 const srcGambar = ref => !ref || !ref.startsWith("media:") ? ref || "" : (sumberData().media || []).find(m => "media:" + m.id === ref)?.url || "";
 const semuaRujukan = d => [...d.produk.flatMap(p => [p.gambar, ...(p.tambahan || [])]), ...Object.values(d.katGambar || {}), d.utama?.banner, ...(d.blok || []).map(b => b.gambar)];
