@@ -84,13 +84,12 @@
     if (h === "admin-produk") {
       const s = document.createElement("div");
       s.innerHTML = admin();
-      const bahagian = pecah(s).filter(([g]) => g === "kat" || g === "edit").map(([, el]) => el);
+      const bahagian = pecah(s).filter(([g]) => g === "kat").map(([, el]) => el);
       const bekas = document.createElement("details");
       bekas.className = "kad tetap";
       bekas.innerHTML = `<summary><b>${L("Kategori Pre-order · Edit atau padam item", "Pre-order categories · Edit or delete items")}</b></summary>`;
       bekas.append(...bahagian);
       $("#halaman h1")?.parentElement.append(bekas);
-      lukisItemAdmin();
     }
     if (h === "admin-bahan" || h === "admin-stokproduk") {
       document.querySelectorAll('#halaman .pilih2 a[href="#admin-bahan"]').forEach(a => { a.textContent = L("Bahan", "Materials"); });

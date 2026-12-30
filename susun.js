@@ -3,7 +3,7 @@
   // laluan: elemen yang memulakan lajur senarai
   const BELAH = { "#admin-order": () => [...document.querySelectorAll("#halaman h2")].find(h => /Senarai pesanan|Order list/i.test(h.textContent)),
     "#admin-bahan": () => $("#bahanForm")?.nextElementSibling,
-    "#admin-kos": () => $("#cariKos"), "#admin-produk": () => $("#cariProduk")?.previousElementSibling };
+    "#admin-kos": () => $("#cariKos"), "#admin-produk": () => $("#katalogBaru") };
   document.head.insertAdjacentHTML("beforeend", `<style>
   @media (min-width:1000px){
     #halaman .belah{max-width:none!important;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 20px;align-items:start}

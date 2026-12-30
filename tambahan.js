@@ -124,28 +124,7 @@
   const pilihAwal = () => { if (!kodPilih) kodPilih = semuaBaris()[0] ? awalan(semuaBaris()[0].p) : "*"; };
   const senaraiDari = s => s === "stok" ? drafStok.data : draf.data.produk;
   const simpanSumber = s => s === "stok" ? simpanDraf("fa_drafstok", drafStok) : simpanDraf("fa_draf", draf);
-  function halamanProduk() {
-    const medanP = (s, i, k, label, v, mode = "text") => `<label>${label}<input data-ps="${s}" data-i="${i}" data-pk="${k}" inputmode="${mode}" value="${esc(v ?? "")}"></label>`;
-    const awalan = p => (String(p.kod).match(/^[A-Za-z]+/)?.[0] || "#").toUpperCase();
-    const semua = ["stok", "produk"].flatMap(s => senaraiDari(s).map((p, i) => ({ s, p, i }))).sort((a, b) => susun(a.p.kod, b.p.kod));
-    const kad = ({ s, p, i }) => {
-      const pautan = kiraProduk(p.kod);
-      return `<div class="kad produkAdmin" data-awalan="${awalan(p)}" data-cari="${esc(`${p.kod} ${p.nama} ${p.kat}`.toLowerCase())}"><b>${esc(p.kod)}</b> · ${s === "stok" ? "Ready stock" : "Pre-order"}
-        <p><button type="button" class="${p.sorok ? "btn putih" : "btn"} penuh" data-nampak="${s}" data-i="${i}">${p.sorok ? `🚫 ${t("Tidak kelihatan kepada customer", "Not visible to customer")}` : `👁️ ${t("Kelihatan kepada customer", "Visible to customer")}`}</button></p>${gambar(p)}
-        <label>${t("Costing (kos seunit)", "Costing (unit cost)")}<select data-kos="pautan" data-kod="${esc(p.kod)}"><option value="">${kew.kos[p.kod] === undefined ? t("Belum ada costing", "No costing yet") : `${t("Kos lama", "Old cost")}: ${rm(kew.kos[p.kod])}`}</option>${[...(kew.kiraan || [])].sort((a, b) => susun(a.nama, b.nama)).map(k => `<option value="${k.id}" ${k === pautan ? "selected" : ""}>${esc(k.nama)} · ${rm(jumlahKira(k, new Set([k.id])).kos)}</option>`).join("")}</select></label>
-        ${pautan ? `<p>${t("Harga cadangan", "Suggested price")}: <b>${rm(jumlahKira(pautan, new Set([pautan.id])).cadangan)}</b> <button type="button" class="ikon" data-guna-harga="${s}" data-i="${i}" data-harga="${jumlahKira(pautan, new Set([pautan.id])).cadangan.toFixed(2)}">${t("Guna harga ini", "Use this price")}</button></p>` : ""}
-        ${pautan ? "" : `<p><a class="ikon" href="#admin-kos">+ ${t("Buat costing di Kalkulator", "Create it in the Calculator")}</a></p>`}
-        ${pautan && jumlahKira(pautan, new Set([pautan.id])).hilang ? `<p class="ralat">⚠️ ${t("Costing ini ada bahan yang hilang. Edit dahulu.", "This costing has a missing material. Edit it first.")}</p>` : ""}
-        ${medanP(s, i, "nama", t("Nama", "Name"), p.nama)}<div class="dua">${medanP(s, i, "harga", t("Harga (RM)", "Price (RM)"), p.harga, "decimal")}${medanP(s, i, "kat", t("Kategori", "Category"), p.kat)}</div>${blokStok(s, p, i)}
-        ${medanP(s, i, "info", t("Penerangan", "Description"), p.info)}
-        <label>${t("Tukar gambar utama", "Change main photo")}<input type="file" accept="image/*" data-pf="${s}" data-i="${i}"></label>
-        <div class="galeri">${(p.tambahan || []).map((r, n) => `<div><img class="gambar" src="${esc(srcGambar(r))}" alt="" loading="lazy"><button type="button" class="ikon" data-gbuang="${s}" data-i="${i}" data-n="${n}" aria-label="${t("Buang gambar", "Remove photo")}">✕</button></div>`).join("")}</div>
-        <label>${t("Tambah gambar lain (boleh pilih banyak)", "Add more photos (select several)")}<input type="file" accept="image/*" multiple data-gtambah="${s}" data-i="${i}"></label>
-        <button type="button" class="ikon" data-pp="${s}" data-i="${i}">🗑️ ${t("Padam", "Delete")}</button></div>`;
-    };
-    pilihAwal();
-    return `<div class="sempit"><h1>Product</h1>${borangTambah()}${chipKod()}${semua.map(kad).join("")}</div>`;
-  }
+  function halamanProduk() { return `<div class="sempit"><h1>Product</h1><div id="borangBaru"></div><div id="katalogBaru"></div></div>`; }
   // Borang tambah item (dipindahkan dari Kedai)
   let borangBuka = "";
   function borangTambah() {

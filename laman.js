@@ -7,7 +7,7 @@ const bintang = n => "★".repeat(n) + "☆".repeat(5 - n);
 const kadStok = p => `<a class="produk" href="#/p/${encodeURIComponent(p.kod)}">${gambar(p)}<h3>${esc(p.nama)}</h3><p>${rm(p.harga)} <span class="label">${p.stok > 0 ? "Ready stock" : t("Habis", "Sold out")}</span></p></a>`;
 const senaraiStok = list => (list = list.filter(nampak)).length ? `<div class="grid">${list.map(kadStok).join("")}</div>`
   : `<p class="kad">${t("Tiada ready stock buat masa ini. Sila lihat Pre-order.", "No ready stock right now. Please see Pre-order.")}</p>`;
-const kadUlasan = u => `<div class="kad"><div class="bintang" aria-label="${u.bintang}/5">${bintang(u.bintang)}</div>${u.teks ? `<p>${esc(u.teks)}</p>` : ""}${u.foto ? `<img class="foto-ulasan" src="${esc(u.foto)}" alt="${t("Gambar ulasan", "Review photo")}" loading="lazy">` : ""}<small>${esc(u.nama)}</small></div>`;
+const kadUlasan = u => `<div class="kad"><div class="bintang" aria-label="${u.bintang}/5">${bintang(u.bintang)}</div>${u.teks ? `<p>${esc(u.teks)}</p>` : ""}${u.foto ? `<img class="foto-ulasan" src="${esc(u.foto)}" alt="${t("Gambar ulasan", "Review photo")}" loading="lazy">` : ""}${(u.lain || []).map(r => `<img class="foto-ulasan" src="${esc(r)}" alt="${t("Gambar ulasan", "Review photo")}" loading="lazy">`).join("")}<small>${esc(u.nama)}</small></div>`;
 
 function readyStock() {
   return `<h1>Ready Stock</h1><p>${t("Bouquet yang sudah siap. Stok disahkan oleh kedai melalui WhatsApp.", "Bouquets already made. The shop confirms stock on WhatsApp.")}</p>${senaraiStok(stokAsal)}`;
