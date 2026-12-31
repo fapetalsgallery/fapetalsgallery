@@ -46,7 +46,6 @@
   const paparAsal = papar;
   papar = function () {
     paparAsal();
-    if (location.hash === "#/track") anak($("#halaman"), `<div class="sempit">${borangKira()}</div>`);
     if (location.hash.startsWith("#admin") && dibuka()) lukisAdmin();
   };
   const semulaKekal = () => { const y = scrollY; papar(); scrollTo(0, y); };
